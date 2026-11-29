@@ -1,0 +1,42 @@
+# 04-escalation-demo.yaml - shows how RBAC blocks privilege escalation and how the "escalate"
+# and "bind" verbs switch that protection off (module 3.03, lab part C).
+#
+#   k apply -f labs/3.03/04-escalation-demo.yaml
+#   # then act AS the ServiceAccount with --as=system:serviceaccount:rbac-demo:role-maker
+#
+# role-maker may create Roles and RoleBindings in rbac-demo, but holds NO permission on Secrets.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rbac-demo
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: role-maker
+  namespace: rbac-demo
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rbac-manager
+  namespace: rbac-demo
+rules:
+- apiGroups: ["rbac.authorization.k8s.io"]
+  resources: ["roles", "rolebindings"]
+  verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: role-maker-rbac-manager
+  namespace: rbac-demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rbac-manager
+subjects:
+- kind: ServiceAccount
+  name: role-maker
+  namespace: rbac-demo

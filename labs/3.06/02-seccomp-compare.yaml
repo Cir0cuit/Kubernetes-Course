@@ -1,0 +1,30 @@
+# 02-seccomp-compare.yaml - module 3.06, lab B, step 1.
+# Two identical Pods; only the seccomp setting differs.
+#   k apply -f labs/3.06/02-seccomp-compare.yaml
+#   k exec sc-none    -- grep Seccomp /proc/1/status   # Seccomp: 0 (no filter) unless the node has seccompDefault: true
+#   (kind on Docker Desktop: Seccomp: 2 with Seccomp_filters: 1 for sc-none and 2 for sc-default,
+#    because Docker Desktop itself runs under a seccomp filter that every container inherits)
+#   k exec sc-default -- grep Seccomp /proc/1/status   # Seccomp: 2 (filter mode)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sc-none
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      # no seccompProfile anywhere: Unconfined, unless the kubelet runs with seccompDefault: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sc-default
+spec:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]

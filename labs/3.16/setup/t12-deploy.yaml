@@ -1,0 +1,24 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner-api
+  namespace: t12
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scanner-api
+  template:
+    metadata:
+      labels:
+        app: scanner-api
+    spec:
+      hostPID: true
+      containers:
+        - name: api
+          image: nginx/nginx-unprivileged:1.30
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsUser: 0
+            privileged: true

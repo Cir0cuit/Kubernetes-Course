@@ -1,0 +1,76 @@
+# 01-finance-vulnerable.yaml - the INSECURE starting point for the module 3.03 lab
+# (source guide Solved Lab 6, finding 3).
+#
+#   k apply -f labs/3.03/01-finance-vulnerable.yaml
+#
+# What is wrong on purpose:
+#   1. ServiceAccount finance/audit-bot is bound to the cluster-admin ClusterRole cluster-wide,
+#      although the audit job only needs to read ConfigMaps in the finance namespace.
+#   2. The audit-bot Deployment runs a report web page that never calls the Kubernetes API,
+#      yet the kubelet mounts the audit-bot token into it (automount is on by default).
+# Do NOT copy this file into a real cluster except to practise.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finance
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: audit-bot
+  namespace: finance
+# automountServiceAccountToken is not set, so it defaults to true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: audit-bot-admin            # the dangerous binding the lab removes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin              # full control of every resource in every namespace
+subjects:
+- kind: ServiceAccount
+  name: audit-bot
+  namespace: finance
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-settings             # what audit-bot legitimately needs to read
+  namespace: finance
+data:
+  retention-days: "90"
+  report-format: "csv"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: payroll-db                 # what an attacker would love to read
+  namespace: finance
+type: Opaque
+stringData:
+  username: payroll
+  password: S3cr3t-Payr0ll-Pa55   # fake lab value
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-bot
+  namespace: finance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-bot
+  template:
+    metadata:
+      labels:
+        app: audit-bot
+    spec:
+      serviceAccountName: audit-bot   # runs as finance/audit-bot
+      containers:
+      - name: report-ui
+        image: nginx:1.30             # Debian-based, ships curl: handy for the attacker demo
+        ports:
+        - containerPort: 80

@@ -1,0 +1,19 @@
+# api-client-pod.yaml - a Pod that runs as the ServiceAccount ops/deployer (module 2.03 lab).
+#
+# nginx:1.30 is Debian-based and ships curl, so you can call the Kubernetes API from inside the Pod
+# with the token that the kubelet mounts automatically:
+#   k apply -f labs/2.03/api-client-pod.yaml
+#   k -n ops exec -it api-client -- bash
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-client
+  namespace: ops
+spec:
+  serviceAccountName: deployer    # without this line the Pod would run as ops/default
+  # automountServiceAccountToken defaults to true. The ServiceAccount admission controller adds a
+  # projected volume "kube-api-access-<suffix>" mounted at /var/run/secrets/kubernetes.io/serviceaccount
+  # with three files: token (short-lived, Pod-bound JWT), ca.crt and namespace.
+  containers:
+  - name: shell
+    image: nginx:1.30

@@ -1,0 +1,43 @@
+# 08-spread-deploy.yaml - topology spread constraints.
+# 6 replicas spread evenly across zones (hard) and as evenly as possible across nodes (soft).
+# The lab labels course-worker as zone-a and course-worker2 as zone-b first.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spread
+  labels:
+    lab: sched
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: spread
+  template:
+    metadata:
+      labels:
+        app: spread
+        lab: sched
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1                                # zones may differ by at most 1 matching Pod
+        topologyKey: topology.kubernetes.io/zone  # a "domain" = all nodes with the same zone value
+        whenUnsatisfiable: DoNotSchedule          # hard: stay Pending rather than break the rule
+        labelSelector:
+          matchLabels:
+            app: spread                           # which Pods are counted (match your own labels!)
+        matchLabelKeys:
+        - pod-template-hash                       # count only Pods of the same rollout revision
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway         # soft: prefer, but never block
+        labelSelector:
+          matchLabels:
+            app: spread
+      containers:
+      - name: app
+        image: busybox:1.37
+        command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]
+        resources:
+          requests:
+            cpu: 20m
+            memory: 16Mi

@@ -1,0 +1,28 @@
+# Task 14 solution: a default StorageClass for pre-created local PVs, plus the consumer Pod.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-wffc
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"   # PVCs without storageClassName get this class
+provisioner: kubernetes.io/no-provisioner                 # nothing is created dynamically: PVs are made by hand
+volumeBindingMode: WaitForFirstConsumer                   # bind only when a Pod using the PVC is scheduled
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: consumer
+  namespace: t14
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "echo ok > /data/ok.txt; sleep 3600"]
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: claim-a

@@ -1,0 +1,41 @@
+# prod overlay (module 2.06, Hands-on lab Part B).
+# Preview:  kubectl kustomize labs/2.06/kustomize/overlays/prod
+# Apply:    kubectl apply -k labs/2.06/kustomize/overlays/prod
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+- namespace.yaml
+- ../../base
+
+namespace: kust-prod
+namePrefix: prod-
+
+labels:
+- pairs:
+    env: prod
+  includeTemplates: true
+
+replicas:             # change replica counts without a patch
+- name: web           # the BASE name (before namePrefix)
+  count: 3
+
+configMapGenerator:
+- name: web-config
+  behavior: merge
+  literals:
+  - GREETING=hello from production
+
+patches:
+# 1) Strategic merge patch from a file: target found from the patch's own kind + name.
+- path: resources-patch.yaml
+# 2) JSON 6902 patch, inline: explicit target, then a list of operations.
+- target:
+    group: apps
+    version: v1
+    kind: Deployment
+    name: web
+  patch: |-
+    - op: add
+      path: /spec/revisionHistoryLimit
+      value: 5

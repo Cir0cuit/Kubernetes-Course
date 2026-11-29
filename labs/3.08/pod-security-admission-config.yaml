@@ -1,0 +1,37 @@
+# pod-security-admission-config.yaml - cluster-wide Pod Security Admission defaults (module 3.08).
+#
+# Copy to the control plane node as /etc/kubernetes/admission/pod-security.yaml and point
+# kube-apiserver at it with:
+#   --admission-control-config-file=/etc/kubernetes/admission/pod-security.yaml
+# (plus a hostPath volume + volumeMount for /etc/kubernetes/admission in the static Pod manifest).
+#
+# The PodSecurity admission plugin is enabled by default (stable since v1.25), so you do NOT add it
+# to --enable-admission-plugins. Only ONE --admission-control-config-file can exist: if the API server
+# already has one (for example for ImagePolicyWebhook or EventRateLimit), add the PodSecurity entry to
+# the plugins list of THAT file instead of creating a second file.
+apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+- name: PodSecurity
+  configuration:
+    apiVersion: pod-security.admission.config.k8s.io/v1   # v1 needs Kubernetes v1.25+
+    kind: PodSecurityConfiguration
+    # Defaults are used for every mode that a namespace does NOT set with a label.
+    # A namespace label always wins over these defaults.
+    defaults:
+      enforce: "baseline"          # reject Pods that break baseline in unlabelled namespaces
+      enforce-version: "latest"
+      audit: "restricted"          # annotate audit events for Pods that break restricted
+      audit-version: "latest"
+      warn: "restricted"           # show users a warning for Pods that break restricted
+      warn-version: "latest"
+    exemptions:
+      # Requests from these authenticated usernames skip ALL Pod Security checks.
+      # Do not list controller ServiceAccounts such as
+      # system:serviceaccount:kube-system:replicaset-controller - that would exempt everyone
+      # who can create a Deployment.
+      usernames: []
+      # Pods (and workload templates) with these runtimeClassName values skip the checks.
+      runtimeClasses: []
+      # Pods in these namespaces skip the checks. kube-system runs privileged system Pods.
+      namespaces: ["kube-system"]

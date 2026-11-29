@@ -1,0 +1,8 @@
+NAMESPACE     NAME                          READY   STATUS             RESTARTS      AGE
+default       web-7c9d8f6b5d-2xkqp          1/1     Running            0             3d
+default       web-7c9d8f6b5d-9hj4t          1/1     Running            0             3d
+default       api-5f6d7c8b94-lm2np          0/1     CrashLoopBackOff   14 (2m ago)   1h
+shop          cart-6b7c8d9e0f-qw3er         1/1     Running            2 (5h ago)    2d
+shop          db-0                          0/1     Pending            0             10m
+kube-system   coredns-7db6d8ff4d-4fx8k      1/1     Running            0             5d
+kube-system   coredns-7db6d8ff4d-zq2lm      1/1     Running            0             5d

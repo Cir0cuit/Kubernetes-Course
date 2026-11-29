@@ -1,0 +1,47 @@
+# Task 12 solution: a Gateway with one HTTP listener and an HTTPRoute with a header-matched canary rule
+# plus an 80/20 weighted split. Needs the GatewayClass "eg" from Task 11 (Envoy Gateway).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: web-gw
+  namespace: t12
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      # allowedRoutes.namespaces.from defaults to Same: routes in t12 may attach, which is all we need
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web-route
+  namespace: t12
+spec:
+  parentRefs:
+    - name: web-gw              # same namespace, so no namespace field needed
+  hostnames:
+    - shop.example.com
+  rules:
+    # Rule 1: testers send "x-canary: true" and always get v2.
+    # Both rules match path prefix "/" (the default), so the rule with more header matches wins.
+    - matches:
+        - headers:
+            - name: x-canary
+              value: "true"     # quoted: an unquoted true would be a YAML boolean, and the field needs a string
+      backendRefs:
+        - name: app-v2
+          port: 80
+    # Rule 2: everybody else, 80 % to v1 and 20 % to v2.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: app-v1
+          port: 80
+          weight: 80
+        - name: app-v2
+          port: 80
+          weight: 20

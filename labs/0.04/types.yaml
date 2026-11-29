@@ -1,0 +1,14 @@
+# types.yaml -- the "Norway problem". Every value under data: must be a string,
+# because ConfigMap.data is a map of string -> string.
+# Kubernetes parses YAML with YAML 1.1 rules, so several of these are NOT strings.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: types-demo
+data:
+  country: NO          # YAML 1.1: boolean false
+  feature_flag: on     # YAML 1.1: boolean true
+  version: 1.10        # a float -> becomes 1.1
+  port: 8080           # an integer
+  file_mode: 0755      # YAML 1.1: octal integer = 493 in decimal
+  greeting: hello      # a string (the only safe one here)

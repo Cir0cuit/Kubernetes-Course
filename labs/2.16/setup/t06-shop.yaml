@@ -1,0 +1,29 @@
+# Task 6 starting state, revision 1. 01-setup.sh then rolls out revision 2 (nginx:1.31)
+# and a broken revision 3 (nginx:1.31.99, a tag that does not exist).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t06
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  namespace: t06
+  annotations:
+    kubernetes.io/change-cause: "v1: nginx 1.30"   # shown in the CHANGE-CAUSE column of 'rollout history'
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: shop
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30
+          ports:
+            - containerPort: 80

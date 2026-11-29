@@ -1,0 +1,57 @@
+# Module 1.08, lab part C: static provisioning. An administrator creates the PV by hand,
+# a user claims it with a PVC, a Pod uses the PVC.
+# hostPath PVs are for single-node testing only. nodeAffinity pins every Pod that uses this PV
+# to one node, so the data is always found (this is the fix for the source guide's Lab 4, see module 2.13).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-manual                       # PVs are cluster-scoped: no namespace
+spec:
+  capacity:
+    storage: 1Gi                        # what this PV offers
+  accessModes:
+  - ReadWriteOnce                       # read-write, mounted by one node at a time
+  persistentVolumeReclaimPolicy: Retain # keep the PV and the data when the claim is deleted
+  storageClassName: manual              # a label-like name; no StorageClass object called "manual" exists
+  hostPath:
+    path: /mnt/pv-manual
+    type: DirectoryOrCreate
+  nodeAffinity:                         # Pods using this PV may only run on course-worker
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values:
+          - course-worker
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: manual-claim                    # PVCs are namespaced
+spec:
+  storageClassName: manual              # must be EQUAL to the PV's storageClassName
+  accessModes:
+  - ReadWriteOnce                       # the PV must offer at least these modes
+  resources:
+    requests:
+      storage: 500Mi                    # PV capacity must be >= this
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: manual-user
+  labels:
+    lab: storage-basics
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo \"hello from $(hostname)\" >> /data/hello.txt; trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: manual-claim           # the Pod references the CLAIM, never the PV

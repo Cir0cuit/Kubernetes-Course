@@ -1,0 +1,11 @@
+# Module 1.02 lab: this manifest has a deliberate typo. Do not fix it before step 9.
+# kubectl sends it to the API server, which rejects unknown fields (strict field validation).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken
+spec:
+  contianers:                # typo: should be "containers"
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "3600"]

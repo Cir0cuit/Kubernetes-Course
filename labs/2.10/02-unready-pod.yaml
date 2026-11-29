@@ -1,0 +1,25 @@
+# Module 2.10 — a Pod that the "web" Service selects but that never becomes Ready.
+# Its readiness probe checks port 9999, where nothing listens, so the EndpointSlice lists it
+# with conditions.ready=false and kube-proxy never sends traffic to it.
+#
+#   k apply -f labs/2.10/02-unready-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-unready
+  namespace: net-lab
+  labels:
+    app: web                         # matches the Service selector on purpose
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: web
+    image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+    args: ["netexec", "--http-port=8080", "--udp-port=-1"]
+    ports:
+    - name: http
+      containerPort: 8080
+    readinessProbe:
+      tcpSocket:
+        port: 9999                   # wrong port on purpose: the probe always fails
+      periodSeconds: 3

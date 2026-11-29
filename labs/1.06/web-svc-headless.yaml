@@ -1,0 +1,15 @@
+# Headless Service: no virtual IP, no load balancing by kube-proxy.
+# DNS answers with the IPs of the individual ready Pods instead.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-headless
+  namespace: svc-lab
+spec:
+  clusterIP: None             # the literal string None makes it headless
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 8080                # with no proxying, clients talk to the Pod port directly
+    targetPort: http

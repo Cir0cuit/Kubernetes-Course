@@ -1,0 +1,43 @@
+# aggregated-clusterroles.yaml - ClusterRole aggregation demo (module 2.03 lab, part D).
+#
+#   k apply -f labs/2.03/aggregated-clusterroles.yaml
+#   k get clusterrole ops-monitoring -o yaml      # rules were filled in by the control plane
+#
+# The first ClusterRole has NO rules of its own. The clusterrole-aggregation controller (part of
+# kube-controller-manager) finds every ClusterRole whose labels match the selector and copies their
+# rules into it. Add or delete a labelled ClusterRole and the aggregate updates itself.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ops-monitoring
+aggregationRule:
+  clusterRoleSelectors:
+  - matchLabels:
+      course.example.com/aggregate-to-ops-monitoring: "true"
+# Do NOT write a "rules:" field here, not even "rules: []". The control plane owns it and
+# overwrites anything you put there (and server-side apply would fight over the field).
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ops-monitoring-workloads
+  labels:
+    course.example.com/aggregate-to-ops-monitoring: "true"   # matches the selector above
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ops-monitoring-endpointslices
+  labels:
+    course.example.com/aggregate-to-ops-monitoring: "true"
+rules:
+- apiGroups: ["discovery.k8s.io"]
+  resources: ["endpointslices"]
+  verbs: ["get", "list", "watch"]

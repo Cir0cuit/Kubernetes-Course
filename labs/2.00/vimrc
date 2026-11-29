@@ -1,0 +1,7 @@
+" Minimal vim settings for editing Kubernetes YAML (module 2.00).
+" Install on a practice machine with:   cp labs/2.00/vimrc ~/.vimrc
+set tabstop=2      " a Tab character is displayed 2 columns wide
+set shiftwidth=2   " >> and << (and auto-indent) move by 2 columns
+set expandtab      " pressing Tab inserts spaces; YAML forbids tab indentation
+set autoindent     " a new line starts at the indentation of the previous one
+set number         " show line numbers, so error messages like "line 14" are easy to find

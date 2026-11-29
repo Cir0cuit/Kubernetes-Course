@@ -1,0 +1,16 @@
+# A Pod that takes a long time to die, used to practise force deletion in module 2.00.
+# `sleep` runs as PID 1 and installs no SIGTERM handler. The kernel does not deliver
+# default-action signals to PID 1 in a namespace, so SIGTERM is ignored and the kubelet
+# waits for the full grace period before it sends SIGKILL.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stubborn
+  labels:
+    app: stubborn
+spec:
+  terminationGracePeriodSeconds: 300   # 5 minutes of "Terminating" unless you force it
+  containers:
+  - name: sleeper
+    image: busybox:1.37
+    command: ["sleep", "3600"]

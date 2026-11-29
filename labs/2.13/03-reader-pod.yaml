@@ -1,0 +1,18 @@
+# Module 2.13, Solved Lab 4, step 2b: a NEW Pod reads the file the deleted writer left behind.
+# If the file is missing, `cat` fails, the container exits and the Pod never becomes Ready.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reader-pod
+spec:
+  containers:
+  - name: reader
+    image: busybox:1.37
+    command: ["/bin/sh", "-c", "cat /data/record.txt && sleep 3600"]
+    volumeMounts:
+    - name: archive
+      mountPath: /data
+  volumes:
+  - name: archive
+    persistentVolumeClaim:
+      claimName: pvc-archive

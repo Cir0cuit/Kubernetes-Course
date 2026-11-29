@@ -1,0 +1,11 @@
+# DELIBERATELY BAD - module 3.11 starting point. Build it, scan it, then compare with Dockerfile.hardened.
+# Problems: full Debian SDK image at runtime (compiler, shell, package manager, git, curl),
+# extra debugging tools installed, ADD instead of COPY, whole source tree copied in,
+# no multi-stage build, and no USER line (so it runs as root, UID 0).
+FROM golang:1.27
+RUN apt-get update && apt-get install -y vim netcat-openbsd
+WORKDIR /app
+ADD . /app
+RUN go build -o api-server .
+EXPOSE 8080
+CMD ["./api-server"]

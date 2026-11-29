@@ -1,0 +1,13 @@
+# Module 3.07 - baseline Pod with the default runtime (runc), pinned to worker-1.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: plain
+  namespace: sandbox-lab
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: worker-1
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3601"]   # 3601 so you can find this exact process on the host

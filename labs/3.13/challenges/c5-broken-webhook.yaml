@@ -1,0 +1,29 @@
+# Module 3.13, Practice challenge 5 setup ("break it"). Apply from your computer: k apply -f c5-broken-webhook.yaml
+# Registers a validating webhook for Pods whose backend Service does not exist, with failurePolicy: Fail.
+# kube-system is excluded so the cluster itself keeps running.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: image-guard
+webhooks:
+- name: pods.image-guard.course.io
+  failurePolicy: Fail
+  sideEffects: None
+  admissionReviewVersions: ["v1"]
+  timeoutSeconds: 5
+  clientConfig:
+    service:
+      namespace: image-guard
+      name: image-guard-webhook
+      path: /validate
+      port: 443
+  rules:
+  - apiGroups: [""]
+    apiVersions: ["v1"]
+    operations: ["CREATE", "UPDATE"]
+    resources: ["pods"]
+  namespaceSelector:
+    matchExpressions:
+    - key: kubernetes.io/metadata.name
+      operator: NotIn
+      values: ["kube-system"]

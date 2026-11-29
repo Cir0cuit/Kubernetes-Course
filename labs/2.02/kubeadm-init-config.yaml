@@ -1,0 +1,67 @@
+# kubeadm-init-config.yaml - the same control plane as the module 2.02 lab, written as a config file
+# instead of command-line flags. Used by the practice challenges of module 2.02.
+#
+# Runs on: controlplane, as root:
+#   sudo kubeadm config validate --config kubeadm-init-config.yaml     # syntax and field check
+#   sudo kubeadm init --config kubeadm-init-config.yaml                # build the control plane
+#
+# BEFORE YOU USE IT, change the three values marked "CHANGE ME":
+#   - advertiseAddress / node-ip : the controlplane IP (ip -4 -br addr) - Vagrant: 192.168.56.10
+#   - kubernetesVersion          : the output of 'kubeadm version -o short' on this node
+#
+# API version: kubeadm.k8s.io/v1beta4 is the current kubeadm config format (kubeadm v1.31+).
+# Older guides use v1beta3, where extraArgs were maps (key: value). In v1beta4 every extraArgs /
+# kubeletExtraArgs field is a LIST of {name, value} pairs. Migrate old files with:
+#   kubeadm config migrate --old-config old.yaml --new-config new.yaml
+# See every default with:  kubeadm config print init-defaults
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+# Settings that belong to THIS node only (the one where you run 'kubeadm init').
+localAPIEndpoint:
+  advertiseAddress: "192.168.56.10"   # CHANGE ME: IP this API server listens on and advertises (flag: --apiserver-advertise-address)
+  bindPort: 6443                      # API server port (default 6443)
+nodeRegistration:
+  name: controlplane                  # Kubernetes node name; defaults to the hostname
+  criSocket: unix:///var/run/containerd/containerd.sock   # optional: kubeadm auto-detects a single runtime
+  kubeletExtraArgs:                   # v1beta4 format: a list of name/value pairs
+    - name: node-ip
+      value: "192.168.56.10"          # CHANGE ME: same IP as advertiseAddress (needed on multi-NIC VMs such as Vagrant)
+  # taints: not set here, so kubeadm applies its default control-plane taint
+  #   node-role.kubernetes.io/control-plane:NoSchedule
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+# Settings shared by the whole cluster. kubeadm stores this object in the ConfigMap
+# kube-system/kubeadm-config, and 'kubeadm join' / 'kubeadm upgrade' read it from there later.
+kubernetesVersion: v1.37.3            # CHANGE ME: match 'kubeadm version -o short' (kubeadm supports its own minor or one older)
+clusterName: kubernetes               # name written into the kubeconfig files
+# controlPlaneEndpoint: "k8s-api:6443"  # set this (a DNS name or a load-balancer address) if you EVER want
+#                                       # more control-plane nodes; kubeadm cannot add it to an existing cluster
+networking:
+  podSubnet: 10.244.0.0/16            # flag: --pod-network-cidr. Must not overlap your VM network; Calico's IP pool must lie inside it
+  serviceSubnet: 10.96.0.0/12         # ClusterIP range (this is the kubeadm default, shown for clarity)
+  dnsDomain: cluster.local            # suffix of Service DNS names (default)
+apiServer:
+  certSANs:                           # extra names/IPs written into the API server certificate
+    - controlplane                    # lets you use https://controlplane:6443 from other machines
+  # extraArgs:                        # example of the v1beta4 list format (left disabled on purpose):
+  #   - name: audit-log-maxage
+  #     value: "30"
+etcd:
+  local:
+    dataDir: /var/lib/etcd            # where the stacked etcd member keeps its data (default)
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+# Settings for EVERY kubelet in the cluster. kubeadm writes them to /var/lib/kubelet/config.yaml and
+# to the ConfigMap kube-system/kubelet-config, which joining nodes download.
+# Do NOT set cgroupDriver here: containerd 2.x reports its cgroup driver over CRI and the kubelet
+# adopts it (the field is deprecated since v1.34).
+failSwapOn: true                      # default: refuse to start when swap is on (we disabled swap)
+---
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+kind: KubeProxyConfiguration
+# Settings for kube-proxy (a DaemonSet that kubeadm installs). iptables is still the default mode in
+# v1.37; nftables is GA since v1.33; ipvs is deprecated since v1.35.
+mode: iptables

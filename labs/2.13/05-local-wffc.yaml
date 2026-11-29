@@ -1,0 +1,46 @@
+# Module 2.13, lab part C: a static `local` PV with a WaitForFirstConsumer StorageClass.
+# Before applying, the directory must exist on the node (local volumes never create it):
+#   kind:        docker exec course-worker2 mkdir -p /mnt/disks/ssd1
+#   kubeadm VMs: ssh worker-2 'sudo mkdir -p /mnt/disks/ssd1'   (and change the node name below)
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-wffc
+provisioner: kubernetes.io/no-provisioner   # no dynamic provisioning: static PVs only
+volumeBindingMode: WaitForFirstConsumer     # bind only when a Pod using the claim is scheduled
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: local-ssd-worker2
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+  - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain     # Kubernetes cannot delete local volumes for you
+  storageClassName: local-wffc
+  local:
+    path: /mnt/disks/ssd1                   # must already exist on the node
+  nodeAffinity:                             # REQUIRED for local volumes
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values:
+          - course-worker2
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fast-data
+  namespace: default
+spec:
+  storageClassName: local-wffc
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

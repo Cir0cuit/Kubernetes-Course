@@ -1,0 +1,45 @@
+# Module 1.08, lab part B1: the same hostPath on two different nodes is two different directories.
+# Node names assume the kind cluster "course" from module 0.05 (course-worker, course-worker2).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hp-writer
+  labels:
+    lab: storage-basics
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: course-worker      # pin to the first worker
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo 'written on course-worker' > /host-data/note.txt; trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: node-dir
+      mountPath: /host-data
+  volumes:
+  - name: node-dir
+    hostPath:
+      path: /mnt/hostpath-demo                 # a directory on the NODE, not in the container
+      type: DirectoryOrCreate                  # kubelet creates it (mode 0755) if missing
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hp-reader
+  labels:
+    lab: storage-basics
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: course-worker2     # a DIFFERENT node
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: node-dir
+      mountPath: /host-data
+  volumes:
+  - name: node-dir
+    hostPath:
+      path: /mnt/hostpath-demo                 # same path, different node, different data
+      type: DirectoryOrCreate

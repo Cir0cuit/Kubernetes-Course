@@ -1,0 +1,38 @@
+# Module 2.07 lab, step 2: a budget (ResourceQuota) and per-container rules (LimitRange) for namespace "shop".
+# Apply with: k apply -f labs/2.07/01-shop-guardrails.yaml
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shop-quota
+  namespace: shop
+spec:
+  hard:
+    pods: "6"                   # at most 6 Pods (any phase except Succeeded/Failed) in the namespace
+    requests.cpu: "2"           # sum of all CPU requests
+    requests.memory: 1Gi        # sum of all memory requests
+    limits.cpu: "4"             # sum of all CPU limits
+    limits.memory: 2Gi          # sum of all memory limits
+    configmaps: "10"            # object counts (kube-root-ca.crt counts too)
+    secrets: "10"
+    services.nodeports: "0"     # nobody may open a NodePort from this namespace
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: shop-limits
+  namespace: shop
+spec:
+  limits:
+  - type: Container
+    defaultRequest:             # injected when a container sets no request
+      cpu: 100m
+      memory: 64Mi
+    default:                    # injected when a container sets no limit
+      cpu: 200m
+      memory: 128Mi
+    min:                        # smallest request/limit a container may ask for
+      cpu: 50m
+      memory: 32Mi
+    max:                        # largest request/limit a container may ask for
+      cpu: "1"
+      memory: 512Mi

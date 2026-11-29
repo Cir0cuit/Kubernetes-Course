@@ -1,0 +1,28 @@
+# 08-shared-gw.yaml - module 2.11
+# A Gateway owned by the platform team in namespace infra, shared by application namespaces.
+# Only namespaces labelled shared-gateway-access=true may attach Routes to it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: shared-gw
+  namespace: infra
+spec:
+  gatewayClassName: eg
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: "*.example.com"    # wildcard: matches team-a.example.com (and, in Gateway API, a.b.example.com)
+    allowedRoutes:
+      kinds:
+      - kind: HTTPRoute          # optional: restrict which Route kinds may attach
+      namespaces:
+        from: Selector           # the default would be Same (only namespace infra)
+        selector:
+          matchLabels:
+            shared-gateway-access: "true"

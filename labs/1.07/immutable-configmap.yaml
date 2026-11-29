@@ -1,0 +1,11 @@
+# Module 1.07 lab: an immutable ConfigMap.
+# Once immutable: true is stored, .data/.binaryData cannot change and the flag cannot be removed.
+# The only way to change it is delete + recreate (then restart the Pods that use it).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-defaults-v1        # put a version in the name so a new version is a new object
+data:
+  MAX_CONNECTIONS: "100"       # quote numbers: ConfigMap values must be strings
+  CACHE_TTL_SECONDS: "300"
+immutable: true                # top-level field, a sibling of data (not under metadata)

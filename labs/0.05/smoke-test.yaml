@@ -1,0 +1,44 @@
+# Smoke test for a fresh cluster: 3 nginx pods behind a NodePort Service on port 30080.
+# Apply:   kubectl apply -f labs/0.05/smoke-test.yaml
+# Test:    curl -s http://localhost:30080 | grep title     (kind cluster from kind-course.yaml)
+# Remove:  kubectl delete -f labs/0.05/smoke-test.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello
+  labels:
+    app: hello
+spec:
+  replicas: 3                     # 3 copies, so you can see them spread over both workers
+  selector:
+    matchLabels:
+      app: hello                  # must match the pod template labels below
+  template:
+    metadata:
+      labels:
+        app: hello
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30         # pinned tag, never :latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:               # small requests so the pods fit on a small local cluster
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+spec:
+  type: NodePort
+  selector:
+    app: hello                    # sends traffic to pods with this label
+  ports:
+  - port: 80                      # port of the Service inside the cluster
+    targetPort: 80                # port of the container
+    nodePort: 30080               # port opened on every node; kind maps it to localhost:30080

@@ -1,0 +1,62 @@
+# 02-finance-least-privilege.yaml - the declarative version of the module 3.03 fix
+# (same result as the imperative "k create role / k create rolebinding / k patch" commands).
+#
+#   k delete clusterrolebinding audit-bot-admin
+#   k apply -f labs/3.03/02-finance-least-privilege.yaml
+#   k -n finance rollout status deploy/audit-bot
+#
+# Applying the Deployment here changes its Pod template, so the Deployment rolls out new Pods
+# WITHOUT the token. The ServiceAccount change alone would not touch running Pods.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: audit-bot
+  namespace: finance
+automountServiceAccountToken: false   # default for every Pod that uses this SA from now on
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role                             # namespaced: grants nothing outside finance
+metadata:
+  name: cm-reader
+  namespace: finance
+rules:
+- apiGroups: [""]                      # "" = the core API group (ConfigMaps live there)
+  resources: ["configmaps"]
+  verbs: ["get", "list"]               # no watch, no write verbs, no wildcards
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: audit-bot-cm-reader
+  namespace: finance
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cm-reader
+subjects:
+- kind: ServiceAccount
+  name: audit-bot
+  namespace: finance
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-bot
+  namespace: finance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-bot
+  template:
+    metadata:
+      labels:
+        app: audit-bot
+    spec:
+      serviceAccountName: audit-bot
+      automountServiceAccountToken: false   # Pod-level setting; it wins over the SA setting
+      containers:
+      - name: report-ui
+        image: nginx:1.30
+        ports:
+        - containerPort: 80

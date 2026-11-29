@@ -1,0 +1,23 @@
+# kube-apiserver-psa-snippet.yaml - the three edits that wire pod-security-admission-config.yaml
+# into the kube-apiserver static Pod (/etc/kubernetes/manifests/kube-apiserver.yaml) on controlplane.
+# Back up the manifest OUTSIDE the manifests directory first:
+#   sudo cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+#
+# 1) spec.containers[0].command - add ONE flag (keep every existing flag):
+    - --admission-control-config-file=/etc/kubernetes/admission/pod-security.yaml
+#
+# 2) spec.containers[0].volumeMounts - add:
+    - name: admission
+      mountPath: /etc/kubernetes/admission
+      readOnly: true
+#
+# 3) spec.volumes - add:
+  - name: admission
+    hostPath:
+      path: /etc/kubernetes/admission
+      type: DirectoryOrCreate
+#
+# The flag points at a path INSIDE the API server container. Without the mount the file does not
+# exist there and kube-apiserver exits at startup. The file is read only at startup: after changing
+# pod-security.yaml later, restart the API server: move the manifest out of the directory, wait until
+# `sudo crictl ps --name kube-apiserver -q` prints nothing (about 30 s), then move it back.

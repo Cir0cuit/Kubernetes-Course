@@ -1,0 +1,51 @@
+#cloud-config
+# cloud-init.yaml - first-boot configuration for the three course VMs (controlplane, worker-1, worker-2).
+#
+# cloud-init is the standard tool that configures a cloud/VM image on its first boot. Multipass passes
+# this file to it with:  multipass launch ... --cloud-init cloud-init.yaml
+# The first line '#cloud-config' is REQUIRED: it tells cloud-init how to read the file.
+#
+# What it does on every VM:
+#   - refreshes the package index and installs a few tools the labs use;
+#   - keeps /etc/hosts editable (the creation script adds the three node names to it).
+# What it deliberately does NOT do: install containerd or Kubernetes. You do that yourself in module
+# 2.02 with labs/kubeadm/install-prereqs.sh, because building the cluster is part of the CKA.
+#
+# Multipass sets the hostname from the instance name (--name), so the VMs are already called
+# controlplane, worker-1 and worker-2 - the names every lab uses. Set hostnames BEFORE kubeadm
+# init/join: the hostname becomes the Kubernetes node name.
+
+# Run 'apt-get update' at first boot so package installs below use a fresh index.
+package_update: true
+# Do not run a full 'apt-get upgrade' at first boot: it can take many minutes and push the launch past
+# its timeout. Upgrade later if you like:  sudo apt-get upgrade -y
+package_upgrade: false
+
+# Tools used throughout the labs. Most are already in the Ubuntu cloud image; listing them makes the
+# VMs predictable. (curl/gpg/ca-certificates: adding apt repositories; bash-completion: kubectl tab
+# completion; vim: editing manifests; jq: reading JSON such as audit logs; netcat-openbsd: 'nc -zv'
+# port tests; python3: used by init-controlplane.sh for a CIDR check.)
+packages:
+  - curl
+  - ca-certificates
+  - gpg
+  - bash-completion
+  - vim
+  - jq
+  - netcat-openbsd
+  - python3
+
+# 'localhost' = cloud-init only makes sure a "127.0.1.1 <hostname>" line exists, and never rewrites
+# the whole /etc/hosts file. That keeps the node-name block our scripts add across reboots.
+# (With 'true', cloud-init would re-render /etc/hosts from a template at every boot and drop it.)
+manage_etc_hosts: localhost
+
+# A marker you can check to see that this file was applied:  cat /etc/k8s-course-vm
+write_files:
+  - path: /etc/k8s-course-vm
+    permissions: "0644"
+    content: |
+      Kubernetes course lab VM (created by labs/vms/multipass). See labs/README.md.
+
+# Last line cloud-init writes to its log (/var/log/cloud-init-output.log) when it is done.
+final_message: "k8s-course VM ready (cloud-init finished)"

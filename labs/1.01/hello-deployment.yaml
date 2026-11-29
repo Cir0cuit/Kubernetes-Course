@@ -1,0 +1,30 @@
+# Module 1.01 — "What Is Kubernetes?" lab manifest
+# A Deployment that asks Kubernetes to keep 3 copies of an nginx web server running.
+# Apply with:  kubectl apply -f hello-deployment.yaml
+apiVersion: apps/v1          # API group "apps", version "v1" (Deployments live here, not in the core "v1" group)
+kind: Deployment             # the type of object we are declaring
+metadata:
+  name: hello                # unique name inside the namespace
+  labels:
+    app: hello               # label on the Deployment object itself (handy for kubectl -l app=hello)
+spec:                        # DESIRED STATE: what you want. Kubernetes writes the actual state into .status
+  replicas: 3                # "I want 3 Pods running at all times"
+  selector:
+    matchLabels:
+      app: hello             # which Pods this Deployment owns; must match the template labels below
+  template:                  # the blueprint for every Pod the Deployment creates
+    metadata:
+      labels:
+        app: hello           # every Pod gets this label, so the selector above finds it
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.30    # pinned tag, never :latest
+        ports:
+        - containerPort: 80  # informational: nginx listens on port 80 inside the container
+        resources:
+          requests:          # what the scheduler reserves on a node for this container
+            cpu: 50m         # 50 millicores = 5% of one CPU core
+            memory: 32Mi
+          limits:
+            memory: 128Mi    # the container is killed (OOMKilled) if it uses more than this

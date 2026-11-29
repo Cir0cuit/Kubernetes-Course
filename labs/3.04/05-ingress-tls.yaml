@@ -1,0 +1,27 @@
+# 05-ingress-tls.yaml - module 3.04
+# The same application published through the Ingress API with TLS (CKS: "Properly set up Ingress
+# objects with TLS"). Controller-neutral: only standard fields. In the lab the controller is Traefik
+# (IngressClass "traefik"); on another cluster change ingressClassName to the class that exists there
+# (k get ingressclass).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: secure-web          # Ingress, Secret and Service must all be in this namespace
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - secure.example.com         # must match a rules[].host below, and the certificate's SAN
+    secretName: secure-web-tls   # Secret of type kubernetes.io/tls with keys tls.crt and tls.key
+  rules:
+  - host: secure.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web
+            port:
+              number: 80

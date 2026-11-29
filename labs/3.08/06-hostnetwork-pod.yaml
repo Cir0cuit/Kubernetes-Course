@@ -1,0 +1,13 @@
+# 06-hostnetwork-pod.yaml - shares the node's network namespace: allowed only at "privileged".
+#
+#   k apply -n psa-baseline -f labs/3.08/06-hostnetwork-pod.yaml
+#     ... violates PodSecurity "baseline:v1.37": host namespaces (hostNetwork=true)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hostnet
+spec:
+  hostNetwork: true            # the Pod sees (and can sniff/bind on) every node interface
+  containers:
+    - name: web
+      image: nginx:1.30

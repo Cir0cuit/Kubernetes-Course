@@ -1,0 +1,14 @@
+# 06-ca-issuer.yaml - module 3.04
+# A cert-manager Issuer that signs certificates with the lab CA.
+# Prerequisite: Secret lab-ca (type kubernetes.io/tls) in namespace secure-web holding the CA
+# certificate and key:   k create secret tls lab-ca --cert=ca.crt --key=ca.key -n secure-web
+# An Issuer is namespaced (only usable from secure-web); a ClusterIssuer would serve every namespace.
+# In production you would use an ACME issuer (for example Let's Encrypt) or your company's PKI instead.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: lab-ca
+  namespace: secure-web
+spec:
+  ca:
+    secretName: lab-ca           # cert-manager reads tls.crt and tls.key from this Secret

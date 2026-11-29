@@ -1,0 +1,29 @@
+# 01-securitycontext-demo.yaml - who am I inside the container? (module 3.08, lab part A)
+#
+#   k apply -f labs/3.08/01-securitycontext-demo.yaml
+#   k exec sc-demo -- id                 # uid=1000 gid=3000 groups=2000,3000,4000
+#   k exec sc-demo -- ls -ld /data       # group 2000 + setgid bit (drwxrwsrwx ... root 2000)
+#
+# Based on the official security-context task page, with a current busybox tag.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sc-demo
+spec:
+  securityContext:
+    runAsUser: 1000            # UID of every process in every container
+    runAsGroup: 3000           # primary GID (if omitted, the primary GID is 0 = root group)
+    fsGroup: 2000              # supplementary group + group owner of volumes that support it
+    supplementalGroups: [4000] # extra supplementary groups
+  volumes:
+    - name: data
+      emptyDir: {}
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      volumeMounts:
+        - name: data
+          mountPath: /data
+      securityContext:
+        allowPrivilegeEscalation: false

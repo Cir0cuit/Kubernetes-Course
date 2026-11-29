@@ -1,0 +1,79 @@
+# notes-app.yaml - the application you back up, "lose" and restore with Velero (module 4.03, Part E).
+#
+# A namespace with the usual pieces: a ConfigMap (the page content), a Secret, a Deployment and a
+# Service. Velero backs up these API objects; restoring them recreates the app exactly as it was.
+#
+# Apply: kubectl apply -f labs/4.03/backup/notes-app.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: notes
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notes-page
+  namespace: notes
+data:
+  index.html: |
+    <h1>Release notes v42</h1>
+    <p>If you can read this after a restore, your backup works.</p>
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: notes-db
+  namespace: notes
+type: Opaque
+stringData:
+  password: not-a-real-password
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes
+  namespace: notes
+  labels:
+    app: notes
+    team: docs
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notes
+  template:
+    metadata:
+      labels:
+        app: notes
+        team: docs
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: page
+          mountPath: /usr/share/nginx/html
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+      volumes:
+      - name: page
+        configMap:
+          name: notes-page
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notes
+  namespace: notes
+spec:
+  selector:
+    app: notes
+  ports:
+  - port: 80
+    targetPort: 80

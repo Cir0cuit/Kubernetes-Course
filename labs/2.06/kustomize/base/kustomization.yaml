@@ -1,0 +1,19 @@
+# Base kustomization (module 2.06, Hands-on lab Part B).
+# Render it on its own with:  kubectl kustomize labs/2.06/kustomize/base
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:            # plain manifests (or other kustomization directories) to include
+- deployment.yaml
+- service.yaml
+
+labels:               # replaces the deprecated `commonLabels` field
+- pairs:
+    app.kubernetes.io/name: web
+  includeSelectors: true   # also add the label to Deployment selector, Pod template and Service selector
+
+configMapGenerator:   # builds a ConfigMap and appends a content hash to its name
+- name: web-config
+  literals:
+  - GREETING=hello from the base
+  - LOG_LEVEL=info

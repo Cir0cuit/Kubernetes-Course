@@ -1,0 +1,58 @@
+# Task 5 (RBAC minimization) - starting state. Module 3.16.
+# Two over-broad grants hide behind harmless-looking names. Do not read before the exam.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t05
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-runner
+  namespace: t05
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: metrics-reader                 # the name lies: it grants cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: ci-runner
+    namespace: t05
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-legacy                      # namespace admin: secrets, RoleBindings, pods/exec ...
+  namespace: t05
+subjects:
+  - kind: ServiceAccount
+    name: ci-runner
+    namespace: t05
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: t05
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.30

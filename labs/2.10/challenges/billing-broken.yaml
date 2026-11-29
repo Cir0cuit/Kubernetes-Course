@@ -1,0 +1,65 @@
+# Module 2.10 — Practice challenge 4 (broken on purpose; do not read the comments below the
+# "SPOILERS" line before you have tried the challenge).
+#
+#   k apply -f labs/2.10/challenges/billing-broken.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: billing
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: frontend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-api
+  namespace: billing
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: billing-api
+  template:
+    metadata:
+      labels:
+        app: billing-api
+    spec:
+      containers:
+      - name: api
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["netexec", "--http-port=8080", "--udp-port=-1"]
+        ports:
+        - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+  namespace: billing
+spec:
+  selector:
+    app: billing
+  ports:
+  - port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shop-ui
+  namespace: frontend
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: ui
+    image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+    args: ["pause"]
+    env:
+    - name: BILLING_URL
+      value: "http://billing/hostname"
+# SPOILERS ------------------------------------------------------------------------------------
+# Three faults: the Service selector says app=billing (Pods are app=billing-api), targetPort is 80
+# (the container listens on 8080), and BILLING_URL uses a short name from another namespace.

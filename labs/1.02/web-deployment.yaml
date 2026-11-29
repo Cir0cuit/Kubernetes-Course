@@ -1,0 +1,24 @@
+# Module 1.02 lab: the Deployment you manage declaratively with kubectl apply.
+# No metadata.namespace on purpose: the namespace comes from your current context
+# (or from -n on the command line), so the same file works in any namespace.
+apiVersion: apps/v1          # Deployments live in the "apps" API group, version v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 2                # desired number of Pods; the Deployment controller keeps it true
+  selector:
+    matchLabels:
+      app: web               # which Pods this Deployment owns; must match the template labels
+  template:                  # the Pod "cookie cutter"
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30    # pinned tag, never :latest
+        ports:
+        - containerPort: 80  # informational; nginx listens on 80

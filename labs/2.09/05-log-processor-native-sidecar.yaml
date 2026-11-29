@@ -1,0 +1,56 @@
+# 05-log-processor-native-sidecar.yaml - the Solved Lab 2 Deployment rewritten with a NATIVE sidecar
+# (an init container with restartPolicy: Always; GA since Kubernetes v1.33). Module 2.09, challenge 2.
+#
+# Differences from 01-log-processor.yaml:
+#   - the sidecar starts BEFORE the app container and is stopped AFTER it, so no log line is lost
+#     at startup or shutdown;
+#   - in a Job, a native sidecar does not keep the Pod running after the main container exits.
+# The HPA still works: it sums the requests of regular containers AND restartable init containers,
+# so the sidecar must still have a CPU request.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-processor
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: log-processor
+  template:
+    metadata:
+      labels:
+        app: log-processor
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: workload
+                operator: In
+                values: ["logging"]
+      volumes:
+      - name: log-vol
+        emptyDir: {}
+      initContainers:
+      - name: sidecar
+        image: busybox:1.37
+        restartPolicy: Always       # this one line turns an init container into a native sidecar
+        command: ["/bin/sh", "-c", "tail -n +1 -F /var/log/app.log"]
+        resources:
+          requests: { cpu: "100m", memory: "64Mi" }
+          limits:   { cpu: "200m", memory: "128Mi" }
+        volumeMounts:
+        - name: log-vol
+          mountPath: /var/log
+      containers:
+      - name: app
+        image: busybox:1.37
+        command: ["/bin/sh", "-c", "while true; do date >> /var/log/app.log; sleep 5; done"]
+        resources:
+          requests: { cpu: "100m", memory: "64Mi" }
+          limits:   { cpu: "200m", memory: "128Mi" }
+        volumeMounts:
+        - name: log-vol
+          mountPath: /var/log

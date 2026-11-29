@@ -1,0 +1,13 @@
+# Task 6 solution: a dedicated ServiceAccount without a token. Module 3.16.
+#   k delete rolebinding default-edit -n t06
+#   k apply -f labs/3.16/solutions/t06-frontend-sa.yaml
+#   k patch sa default -n t06 -p '{"automountServiceAccountToken": false}'
+#   k set serviceaccount deploy/frontend frontend-sa -n t06
+#   k patch deploy frontend -n t06 -p '{"spec":{"template":{"spec":{"automountServiceAccountToken":false}}}}'
+#   k rollout status deploy/frontend -n t06
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: frontend-sa
+  namespace: t06
+automountServiceAccountToken: false   # Pods using this SA get no token unless the Pod asks for one

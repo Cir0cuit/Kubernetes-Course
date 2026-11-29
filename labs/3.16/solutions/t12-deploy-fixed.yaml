@@ -1,0 +1,30 @@
+# Task 12 solution: scanner-api without the critical findings. Module 3.16.
+#   kubesec scan /opt/course/12/deploy.yaml > /opt/course/12/kubesec.json   (BEFORE fixing)
+#   k apply -f labs/3.16/solutions/t12-deploy-fixed.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scanner-api
+  namespace: t12
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scanner-api
+  template:
+    metadata:
+      labels:
+        app: scanner-api
+    spec:
+      # hostPID: true removed - it lets the container see (and signal) every process on the node
+      containers:
+        - name: api
+          image: nginx/nginx-unprivileged:1.30
+          ports:
+            - containerPort: 8080
+          securityContext:
+            # runAsUser: 0 and privileged: true removed
+            runAsNonRoot: true             # image runs as UID 101 already
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,41 @@
+# 01-secure-web.yaml - module 3.04
+# A tiny web application in its own namespace. The Gateway terminates TLS in front of it, so the
+# application itself only speaks plain HTTP on port 80 (exactly what "TLS termination" means).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: secure-web
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: secure-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.30          # pinned tag, never :latest
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: secure-web
+spec:
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 80                     # the port HTTPRoute backendRefs and Ingress backends point at
+    targetPort: 80

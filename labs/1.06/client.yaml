@@ -1,0 +1,15 @@
+# Long-running debug Pod with network tools (curl, dig, nslookup, nc).
+# netshoot is large (several hundred MB); the first pull takes a minute.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  namespace: svc-lab
+  labels:
+    app: client               # NOT app=web, so no Service selects it
+spec:
+  terminationGracePeriodSeconds: 1   # "sleep" ignores SIGTERM; without this, deleting the Pod waits 30 s
+  containers:
+  - name: client
+    image: nicolaka/netshoot:v0.17
+    command: ["sleep", "infinity"]   # keep the Pod alive so you can exec into it

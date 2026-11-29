@@ -1,0 +1,108 @@
+# Module 1.11 - debugging lab: "v2" of the API manifest, sent by a teammate with the note
+# "tidied up the naming, should be a no-op". It is not. Do not diff it against app/04-api.yaml;
+# find the problems from the cluster's symptoms, as you would at work.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: todo
+  labels:
+    app: todo
+    tier: api
+data:
+  # PG* are standard libpq variables. PostgREST's default connection string "postgresql://"
+  # takes every missing part (host, port, database, user, password) from them, so the password
+  # never has to be pasted into a URI.
+  PGHOST: db                      # the headless Service of the database
+  PGPORT: "5432"                  # ConfigMap values are strings: quote numbers
+  PGDATABASE: app
+  PGUSER: authenticator
+  PGRST_DB_SCHEMAS: api           # which schema to expose
+  PGRST_DB_ANON_ROLE: web_anon    # role used for requests without a login token
+  PGRST_SERVER_PORT: "3000"       # the API itself
+  PGRST_ADMIN_SERVER_PORT: "3001" # health endpoints /live and /ready
+  PGRST_LOG_LEVEL: info           # log every request (default: error)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: todo
+  labels:
+    app: todo
+    tier: api
+spec:
+  replicas: 2                     # stateless: any replica can answer any request
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                 # start one new Pod at a time ...
+      maxUnavailable: 0           # ... and never drop below 2 ready Pods during a rollout
+  selector:
+    matchLabels:
+      app: todo
+      tier: api
+  template:
+    metadata:
+      labels:
+        app: todo
+        tier: api
+    spec:
+      containers:
+      - name: postgrest
+        image: postgrest/postgrest:v16.6
+        ports:
+        - name: http
+          containerPort: 3000
+        - name: admin
+          containerPort: 3001
+        envFrom:
+        - configMapRef:
+            name: api-config      # every key becomes an environment variable
+        env:
+        - name: PGPASSWORD        # libpq reads the password from here
+          valueFrom:
+            secretKeyRef:
+              name: db-credentials
+              key: authenticator-password
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        lifecycle:
+          preStop:                # runs before SIGTERM; done by the kubelet, no shell needed
+            sleep:
+              seconds: 5          # keep serving while the Pod is removed from the Service
+        readinessProbe:           # 200 only when the DB connection pool and schema cache are OK
+          httpGet:
+            path: /ready
+            port: admin
+          periodSeconds: 5
+          failureThreshold: 3
+        livenessProbe:            # 200 as long as the PostgREST process is serving
+          httpGet:
+            path: /live
+            port: admin
+          periodSeconds: 10
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: todo
+  labels:
+    app: todo
+    tier: api
+spec:
+  type: ClusterIP                 # internal only: the frontend is the single way in
+  selector:                       # must match the Pod template labels above
+    app: todo
+    tier: backend
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http

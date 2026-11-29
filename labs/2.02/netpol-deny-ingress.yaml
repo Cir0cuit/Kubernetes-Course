@@ -1,0 +1,17 @@
+# netpol-deny-ingress.yaml - proves that your CNI really ENFORCES NetworkPolicy (module 2.02, lab step 13).
+#
+# Runs on: controlplane, after smoke-test.yaml:  kubectl apply -f netpol-deny-ingress.yaml
+# Expected: requests to http://web.smoke now time out. With Calico or Cilium they do; with a CNI that
+# ignores NetworkPolicy (Flannel on its own) they would still succeed - the policy object exists, but
+# nothing implements it.
+# Remove it again:  kubectl delete -f netpol-deny-ingress.yaml
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: smoke
+spec:
+  podSelector: {}          # empty selector = every Pod in the namespace
+  policyTypes:
+    - Ingress              # Ingress listed but no ingress rules = deny all incoming traffic

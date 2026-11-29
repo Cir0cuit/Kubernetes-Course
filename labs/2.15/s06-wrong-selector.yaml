@@ -1,0 +1,48 @@
+# s06-wrong-selector.yaml - module 2.15, scenario 6 ("wrong Service selector").
+#
+# Apply it, then find out why http://frontend-svc.shop does not answer. There are TWO bugs, one hiding
+# behind the other; fixing only the first one is not enough. Do not read the comments marked
+# "SPOILER" until you have tried.
+#
+#   k apply -f labs/2.15/s06-wrong-selector.yaml
+#   k delete namespace shop          # cleanup
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend          # the label the Pods really carry
+        tier: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30      # pinned tag; Debian-based, listens on port 80
+        ports:
+        - containerPort: 80    # documentation only - a Service does not read this
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: shop
+spec:
+  type: ClusterIP
+  selector:
+    app: front-end             # SPOILER (bug 1): the Pods are labelled app=frontend, no dash
+  ports:
+  - name: http
+    port: 80                   # the port clients use on the Service's ClusterIP
+    targetPort: 8080           # SPOILER (bug 2): nginx listens on 80, not 8080

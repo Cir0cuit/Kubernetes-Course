@@ -1,0 +1,25 @@
+# Module 1.09 - podFailurePolicy: exit code 42 means "bug - stop retrying now",
+# Pod disruptions (eviction, preemption) do not count against backoffLimit.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: import-orders
+spec:
+  backoffLimit: 6
+  podFailurePolicy:
+    rules:
+    - action: FailJob            # fail the whole Job immediately ...
+      onExitCodes:
+        containerName: importer  # ... when THIS container ...
+        operator: In
+        values: [42]             # ... exits with code 42
+    - action: Ignore             # do not count disruptions as failures
+      onPodConditions:
+      - type: DisruptionTarget
+  template:
+    spec:
+      restartPolicy: Never       # required when you use podFailurePolicy
+      containers:
+      - name: importer
+        image: busybox:1.37
+        command: ["sh", "-c", "echo 'input file has an invalid format'; exit 42"]

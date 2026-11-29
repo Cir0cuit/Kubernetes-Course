@@ -1,0 +1,15 @@
+# ClusterIP Service: one stable virtual IP + DNS name in front of all "app=web" Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: svc-lab
+spec:
+  type: ClusterIP             # the default; written out here for clarity
+  selector:
+    app: web                  # every READY Pod with this label becomes an endpoint
+  ports:
+  - name: http                # port names are required when a Service has 2+ ports
+    protocol: TCP             # the default
+    port: 80                  # the port clients connect to: web.svc-lab:80
+    targetPort: http          # the container port (by name -> 8080 in the Pod spec)

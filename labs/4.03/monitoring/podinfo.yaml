@@ -1,0 +1,78 @@
+# podinfo.yaml - the demo application for module 4.03 (Parts A, B and C).
+#
+# podinfo is a small Go web app made for exactly this kind of lab: it serves HTTP on 9898 and
+# Prometheus metrics on a separate port, 9797 (/metrics). Image pinned to 6.17.0 (2026-10-26).
+#
+# Apply (on your computer, from the repository root):
+#   kubectl apply -f labs/4.03/monitoring/podinfo.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podinfo
+  namespace: shop
+  labels:
+    app: podinfo
+    team: storefront            # a "who owns this?" label: cost reports group by labels like this
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: podinfo
+  template:
+    metadata:
+      labels:
+        app: podinfo
+        team: storefront
+    spec:
+      containers:
+      - name: podinfod
+        image: ghcr.io/stefanprodan/podinfo:6.17.0
+        command:
+        - ./podinfo
+        - --port=9898            # application traffic
+        - --port-metrics=9797    # Prometheus metrics on their own port
+        - --level=info
+        ports:
+        - name: http
+          containerPort: 9898
+        - name: http-metrics
+          containerPort: 9797
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+        resources:
+          requests:              # what the scheduler reserves, and what cost tools bill you for
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: podinfo
+  namespace: shop
+  labels:
+    app: podinfo                 # the ServiceMonitor selects the Service by THIS label
+spec:
+  selector:
+    app: podinfo
+  ports:
+  - name: http                   # port names matter: the ServiceMonitor refers to "http-metrics"
+    port: 9898
+    targetPort: http
+  - name: http-metrics
+    port: 9797
+    targetPort: http-metrics

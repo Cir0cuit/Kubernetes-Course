@@ -1,0 +1,114 @@
+# 12-my-scheduler.yaml - a second scheduler named "my-scheduler", running as a
+# Deployment in kube-system. Based on the official "Configure Multiple Schedulers" task,
+# but using the upstream kube-scheduler image instead of a self-built one.
+# The image tag MUST match your cluster's version: check with  k version  (Server Version).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: my-scheduler
+  namespace: kube-system
+---
+# Same permissions as the default scheduler ...
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: my-scheduler-as-kube-scheduler
+subjects:
+- kind: ServiceAccount
+  name: my-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:kube-scheduler
+  apiGroup: rbac.authorization.k8s.io
+---
+# ... plus volume scheduling (PVC/PV binding decisions) ...
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: my-scheduler-as-volume-scheduler
+subjects:
+- kind: ServiceAccount
+  name: my-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:volume-scheduler
+  apiGroup: rbac.authorization.k8s.io
+---
+# ... plus read access to the authentication ConfigMap its HTTPS endpoint needs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: my-scheduler-extension-apiserver-authentication-reader
+  namespace: kube-system
+roleRef:
+  kind: Role
+  name: extension-apiserver-authentication-reader
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: my-scheduler
+  namespace: kube-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: my-scheduler-config
+  namespace: kube-system
+data:
+  my-scheduler-config.yaml: |
+    apiVersion: kubescheduler.config.k8s.io/v1
+    kind: KubeSchedulerConfiguration
+    profiles:
+      - schedulerName: my-scheduler     # Pods opt in with spec.schedulerName: my-scheduler
+    leaderElection:
+      leaderElect: false                # one replica, so no leader election needed
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-scheduler
+  namespace: kube-system
+  labels:
+    component: my-scheduler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: my-scheduler
+  template:
+    metadata:
+      labels:
+        component: my-scheduler
+    spec:
+      serviceAccountName: my-scheduler
+      # This Pod itself is placed by the DEFAULT scheduler (no schedulerName set).
+      containers:
+      - name: kube-second-scheduler
+        image: registry.k8s.io/kube-scheduler:v1.37.0     # match your Server Version
+        command:
+        - kube-scheduler
+        - --config=/etc/kubernetes/my-scheduler/my-scheduler-config.yaml
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 10259
+            scheme: HTTPS
+          initialDelaySeconds: 15
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 10259
+            scheme: HTTPS
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+        volumeMounts:
+        - name: config-volume
+          mountPath: /etc/kubernetes/my-scheduler
+      volumes:
+      - name: config-volume
+        configMap:
+          name: my-scheduler-config

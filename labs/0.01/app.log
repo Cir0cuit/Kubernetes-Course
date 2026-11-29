@@ -1,0 +1,10 @@
+2026-11-28T10:00:01Z INFO  host=web-1 GET /api/orders 200 12ms
+2026-11-28T10:00:02Z INFO  host=web-1 GET /api/orders/17 200 9ms
+2026-11-28T10:00:04Z WARN  host=web-2 GET /api/cart 429 3ms
+2026-11-28T10:00:05Z ERROR host=web-2 POST /api/checkout 500 230ms
+2026-11-28T10:00:07Z INFO  host=web-1 GET /healthz 200 1ms
+2026-11-28T10:00:09Z ERROR host=web-1 POST /api/checkout 503 1002ms
+2026-11-28T10:00:11Z INFO  host=web-2 GET /api/orders 200 15ms
+2026-11-28T10:00:12Z INFO  host=web-2 GET /healthz 200 1ms
+2026-11-28T10:00:15Z WARN  host=web-1 GET /api/orders 404 4ms
+2026-11-28T10:00:18Z ERROR host=web-2 POST /api/checkout 500 210ms

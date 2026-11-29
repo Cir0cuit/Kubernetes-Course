@@ -1,0 +1,22 @@
+# 10-oom-pod.yaml - memory is incompressible: going over limits.memory gets the
+# container killed by the kernel OOM killer (reason OOMKilled, exit code 137 = 128 + SIGKILL 9).
+# The shell doubles a string until it needs more than 64Mi.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: memory-hog
+  labels:
+    lab: sched
+spec:
+  restartPolicy: Never          # keep the terminated container so you can read its state
+  containers:
+  - name: hog
+    image: busybox:1.37
+    command: ["sh", "-c", "echo allocating; a=x; while true; do a=\"$a$a\"; done"]
+    resources:
+      requests:
+        memory: 32Mi
+        cpu: 50m
+      limits:
+        memory: 64Mi            # hard ceiling enforced by the kernel (cgroup memory.max)
+        cpu: 200m

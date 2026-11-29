@@ -1,0 +1,13 @@
+# Module 2.07 lab, step 9: keep at least 2 web Pods available during voluntary disruptions (drain).
+# Apply with: k apply -f labs/2.07/03-web-pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+  namespace: shop
+spec:
+  minAvailable: 2                           # set minAvailable OR maxUnavailable, never both
+  selector:
+    matchLabels:
+      app: web                              # must match the Deployment's Pod labels
+  unhealthyPodEvictionPolicy: AlwaysAllow   # Running-but-not-Ready Pods may always be evicted (stable since 1.31)

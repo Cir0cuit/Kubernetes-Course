@@ -1,0 +1,23 @@
+# Task 15 (Capstone Scenario 1) solution, part B - corrected version of the source guide's patch.
+# Apply on controlplane:  k patch deploy checkout --patch-file labs/2.16/solutions/t15-checkout-patch.yaml
+# Needs 2 SCHEDULABLE workers (the control plane is tainted NoSchedule).
+#
+# Updated from the source guide: the guide's patch adds only the anti-affinity. With 2 replicas the default
+# RollingUpdate settings are maxSurge=1 / maxUnavailable=0, so the rollout first creates a THIRD Pod that the
+# required anti-affinity cannot place while both workers already run a checkout Pod. The rollout stalls and
+# fails after progressDeadlineSeconds (600 s). maxSurge 0 + maxUnavailable 1 removes an old Pod first.
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: checkout
+              topologyKey: kubernetes.io/hostname   # "same node" = same value of this node label

@@ -1,0 +1,38 @@
+# checkout-deployment.yaml - starting state for Capstone Scenario 1 (module 2.04, lab Part D).
+#
+# Runs on: controlplane:  kubectl apply -f checkout-deployment.yaml
+# A plain 2-replica Deployment with NO anti-affinity: both replicas may end up on the same node.
+# The capstone adds required podAntiAffinity with checkout-patch.yaml.
+# Clean up:  kubectl delete deployment checkout
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: default
+  labels:
+    app: checkout
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout          # the anti-affinity rule in checkout-patch.yaml selects on this label
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi

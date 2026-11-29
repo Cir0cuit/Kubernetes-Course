@@ -1,0 +1,15 @@
+# Module 3.10 - practice challenge 2: workload-level exception.
+# The mesh is STRICT (istio-system/default), but httpbin in "bar" must still accept a plaintext
+# client during a migration. A policy WITH a selector is workload-level and wins over the
+# namespace-level and mesh-level policies for the Pods it selects.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: httpbin-migration
+  namespace: bar
+spec:
+  selector:
+    matchLabels:
+      app: httpbin            # Pod labels, not Service labels
+  mtls:
+    mode: PERMISSIVE          # accept mTLS AND plaintext

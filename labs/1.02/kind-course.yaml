@@ -1,0 +1,20 @@
+# kind cluster used in Levels 0-1: 1 control plane + 2 workers, cluster name "course" (context "kind-course").
+# Same cluster as module 0.05. Create it with:
+#   kind create cluster --name course --config labs/1.02/kind-course.yaml
+# kind v0.33.0 release notes: pin the node image by @sha256 digest, or you may get an image
+# that was not built for this kind release. Images exist for amd64 and arm64.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  # Publishes NodePort 30080 on your computer (127.0.0.1:30080). Used by later modules (Services).
+  extraPortMappings:
+  - containerPort: 30080
+    hostPort: 30080
+    listenAddress: "127.0.0.1"
+    protocol: TCP
+- role: worker
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+- role: worker
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

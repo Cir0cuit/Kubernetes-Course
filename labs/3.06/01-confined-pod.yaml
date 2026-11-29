@@ -1,0 +1,29 @@
+# 01-confined-pod.yaml - source guide Solved Lab 7, step 2 (updated: busybox:1.36 -> busybox:1.37).
+#
+# Prerequisite: the AppArmor profile "deny-write-profile" is loaded on worker-1
+# (see labs/3.06/deny-write-profile). Then, on controlplane:
+#   k apply -f 01-confined-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: confined-pod
+spec:
+  nodeName: worker-1                 # bypasses the scheduler: the profile exists only on worker-1
+  securityContext:                   # Pod level: applies to every container in the Pod
+    seccompProfile:
+      type: RuntimeDefault           # the container runtime's default syscall filter
+    appArmorProfile:
+      type: Localhost                # a profile already loaded in the node's kernel
+      localhostProfile: deny-write-profile   # the profile NAME, not a file path
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+---
+# The lab also registers a RuntimeClass for gVisor. Creating it only stores the object;
+# Pods that use it start only after runsc is installed and wired into containerd (module 3.07).
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc                        # must match a runtime name in containerd's config

@@ -1,0 +1,13 @@
+# Task 10 solution: RuntimeClass with scheduling. Module 3.16.
+#   k apply -f labs/3.16/solutions/t10-runtimeclass.yaml
+#   k patch deploy untrusted -n t10 -p '{"spec":{"template":{"spec":{"runtimeClassName":"sandboxed"}}}}'
+#   k rollout status deploy/untrusted -n t10
+#   k exec -n t10 deploy/untrusted -- dmesg > /opt/course/10/dmesg.txt
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: sandboxed
+handler: runsc                 # must equal the runtime name in containerd's config on the node
+scheduling:
+  nodeSelector:
+    sandbox: gvisor            # merged into every Pod that uses this class

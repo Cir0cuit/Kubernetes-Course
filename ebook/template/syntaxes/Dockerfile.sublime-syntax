@@ -1,0 +1,40 @@
+%YAML 1.2
+---
+# SPDX-License-Identifier: MIT
+# Dockerfile syntax for Typst raw blocks (syntect / Sublime Text format),
+# written for the ebook: the built-in grammar colours the instructions only
+# after a FROM line, so a snippet that starts with COPY or RUN printed plain.
+# Here an instruction is coloured at the start of every line.
+name: Dockerfile
+file_extensions:
+  - dockerfile
+  - Dockerfile
+scope: source.dockerfile
+contexts:
+  main:
+    - match: '^\s*#.*$'
+      scope: comment.line.number-sign.dockerfile
+    - match: '(?i)^\s*(FROM|RUN|CMD|LABEL|MAINTAINER|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\b'
+      scope: keyword.other.special-method.dockerfile
+    - match: '(?i)(?<=\s)(AS)(?=\s)'
+      scope: keyword.other.special-method.dockerfile
+    - match: '"'
+      push: dq
+    - match: "'"
+      push: sq
+    - match: '\$\{?[A-Za-z_][A-Za-z0-9_]*\}?'
+      scope: variable.other.dockerfile
+  dq:
+    - meta_scope: string.quoted.double.dockerfile
+    - match: '\\.'
+      scope: constant.character.escape.dockerfile
+    - match: '"'
+      pop: true
+    - match: '$'
+      pop: true
+  sq:
+    - meta_scope: string.quoted.single.dockerfile
+    - match: "'"
+      pop: true
+    - match: '$'
+      pop: true

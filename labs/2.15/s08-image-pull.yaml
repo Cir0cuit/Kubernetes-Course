@@ -1,0 +1,56 @@
+# s08-image-pull.yaml - module 2.15, scenario 8 ("image pull failures and pull secrets").
+#
+# Two Deployments that never become Ready. Each fails to pull its image for a DIFFERENT reason, and
+# the fix is different too. Read the kubelet's message in the Pod events before changing anything.
+#
+#   k apply -f labs/2.15/s08-image-pull.yaml
+#   k delete namespace billing       # cleanup
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: billing
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-web
+  namespace: billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: invoice-web
+  template:
+    metadata:
+      labels:
+        app: invoice-web
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.300     # SPOILER: this tag does not exist (meant: nginx:1.30)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: invoice-api
+  namespace: billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: invoice-api
+  template:
+    metadata:
+      labels:
+        app: invoice-api
+    spec:
+      # SPOILER: the image lives in a private registry. A pull secret named regcred is referenced,
+      # but no Secret with that name exists in this namespace. The kubelet logs that, and since v1.37
+      # it also emits a FailedToRetrieveImagePullSecret event once the pull itself has failed (older
+      # versions only log it). (The repository below is a placeholder that does not exist
+      # publicly, so the registry answers with an authorization error like a real private one.)
+      imagePullSecrets:
+      - name: regcred
+      containers:
+      - name: api
+        image: ghcr.io/example-org/invoice-api:2.4.1

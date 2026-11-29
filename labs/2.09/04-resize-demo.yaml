@@ -1,0 +1,26 @@
+# 04-resize-demo.yaml - in-place Pod resize (GA since Kubernetes v1.35), module 2.09.
+#
+# Resize the running container without recreating the Pod:
+#   k patch pod resize-demo --subresource resize --patch \
+#     '{"spec":{"containers":[{"name":"app","resources":{"requests":{"cpu":"150m"},"limits":{"cpu":"300m"}}}]}}'
+# Needs kubectl v1.32 or newer for --subresource resize.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: resize-demo
+  namespace: default
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    # The trap makes the shell exit on SIGTERM, so a RestartContainer resize (memory) or a delete
+    # finishes in about a second instead of waiting the 30 s grace period.
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+    resizePolicy:                     # what the kubelet does when this resource is resized
+    - resourceName: cpu
+      restartPolicy: NotRequired      # default: change the cgroup live, no restart
+    - resourceName: memory
+      restartPolicy: RestartContainer # many runtimes cannot shrink/grow heap live; restart to apply
+    resources:
+      requests: { cpu: "100m", memory: "64Mi" }
+      limits:   { cpu: "200m", memory: "128Mi" }   # requests != limits -> QoS class Burstable (cannot change by resize)

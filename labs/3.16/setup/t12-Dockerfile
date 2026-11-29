@@ -1,0 +1,7 @@
+FROM ubuntu:latest
+ENV API_TOKEN=prod-4f9c2a71e3b8
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+COPY app /usr/local/bin/app
+USER root
+ENTRYPOINT ["/usr/local/bin/app"]

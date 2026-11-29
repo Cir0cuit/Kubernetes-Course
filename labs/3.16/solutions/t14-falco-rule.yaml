@@ -1,0 +1,21 @@
+# Task 14 solution: custom Falco rule. Module 3.16.
+# On worker-1, append this to /etc/falco/falco_rules.local.yaml (never edit falco_rules.yaml:
+# package updates overwrite it), then:
+#   sudo grep -rn rule_matching /etc/falco/       # default "first": the earlier default rule
+#                                                 # "Read sensitive file untrusted" would shadow this one
+#   echo 'rule_matching: all' | sudo tee /etc/falco/config.d/zz-mock-3.16-rule-matching.yaml
+#   sudo falco -V /etc/falco/falco_rules.yaml -V /etc/falco/falco_rules.local.yaml   # -V loads only these files
+#   sudo systemctl restart falco-modern-bpf
+#   sudo journalctl -u falco-modern-bpf -f | grep 'Shadow file read'
+# open_read and container are macros from the default falco_rules.yaml.
+# The container.* and k8s.* fields come from the container plugin, which the packages load through
+# /etc/falco/config.d/falco.container_plugin.yaml.
+- rule: Shadow file read in container
+  desc: A process inside a container opened /etc/shadow for reading
+  condition: open_read and container and fd.name = /etc/shadow
+  output: >-
+    Shadow file read in container (user=%user.name proc=%proc.name file=%fd.name
+    container_id=%container.id image=%container.image.repository
+    pod=%k8s.pod.name ns=%k8s.ns.name)
+  priority: WARNING
+  tags: [container, filesystem, cks]

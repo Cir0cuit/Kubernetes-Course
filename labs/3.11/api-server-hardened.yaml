@@ -1,0 +1,75 @@
+# Module 3.11 lab: run the hardened distroless image under Pod Security "restricted".
+# The image api-server:hardened is built on your computer and loaded into kind with
+#   kind load docker-image api-server:hardened --name course
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: supply-chain
+  labels:
+    pod-security.kubernetes.io/enforce: restricted        # reject Pods that break the restricted profile
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-server
+  namespace: supply-chain
+  labels:
+    app: api-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-server
+  template:
+    metadata:
+      labels:
+        app: api-server
+    spec:
+      automountServiceAccountToken: false                 # the app never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true                                # kubelet refuses to start the container as UID 0
+        runAsUser: 65532                                  # same UID as the image's USER line
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: api-server
+        image: api-server:hardened                        # local image; replace with registry/repo@sha256:... in real clusters
+        imagePullPolicy: IfNotPresent                     # use the copy that "kind load" put on the node
+        ports:
+        - name: http
+          containerPort: 8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true                    # the binary writes nothing to disk
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-server
+  namespace: supply-chain
+spec:
+  selector:
+    app: api-server
+  ports:
+  - name: http
+    port: 80
+    targetPort: http

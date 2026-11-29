@@ -1,0 +1,30 @@
+# Deny Pods whose images have no tag or use :latest, unless they are pinned by digest.
+# Accepted:  nginx:1.30   registry.k8s.io/pause:3.10   app@sha256:<64 hex>
+# Rejected:  nginx        nginx:latest   myreg:5000/app   (":5000" is a registry port, not a tag)
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: image-tag.course.io
+spec:
+  failurePolicy: Fail                 # if a CEL expression errors at runtime, reject (fail closed)
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods"]           # every Pod, however it is created (Deployment, Job, kubectl run ...)
+  variables:
+  # all image strings of the Pod: regular containers plus init containers (initContainers may be absent)
+  - name: images
+    expression: >-
+      object.spec.containers.map(c, c.image) +
+      (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+  validations:
+  - expression: >-
+      variables.images.all(i,
+        i.contains('@sha256:') ||
+        (i.matches(':[^/:]+$') && !i.endsWith(':latest')))
+    messageExpression: >-
+      'every image needs an explicit tag other than :latest, or a @sha256 digest. Got: '
+      + variables.images.join(', ')
+    reason: Forbidden

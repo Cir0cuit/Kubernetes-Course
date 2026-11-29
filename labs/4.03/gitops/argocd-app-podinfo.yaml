@@ -1,0 +1,34 @@
+# argocd-app-podinfo.yaml - an Argo CD Application (module 4.03, Part D).
+#
+# "Keep namespace gitops-demo in sync with the kustomize/ folder of the podinfo Git repository,
+# at tag 6.16.0." Argo CD polls the repository (every 3 minutes by default), renders the manifests
+# with Kustomize, compares them with the live cluster and, because of syncPolicy.automated,
+# applies the difference.
+#
+# The source repository is the public podinfo repo, so you do not need your own Git server for the
+# lab. In real life, source.repoURL points at YOUR team's config repository.
+#
+# Apply: kubectl apply -f labs/4.03/gitops/argocd-app-podinfo.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo
+  namespace: argocd              # Applications live in Argo CD's own namespace
+  finalizers:
+  # Deleting the Application also deletes the resources it created (cascading delete).
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default               # AppProjects restrict which repos/clusters/namespaces an app may use
+  source:
+    repoURL: https://github.com/stefanprodan/podinfo.git
+    targetRevision: 6.16.0       # a Git tag; "the version that should run". Part D changes it.
+    path: kustomize              # folder in the repo with a kustomization.yaml
+  destination:
+    server: https://kubernetes.default.svc   # "this cluster" (the one Argo CD runs in)
+    namespace: gitops-demo
+  syncPolicy:
+    automated:
+      prune: true                # delete live objects that were removed from Git
+      selfHeal: true             # revert manual changes made to the live objects (drift)
+    syncOptions:
+    - CreateNamespace=true       # create gitops-demo if it does not exist

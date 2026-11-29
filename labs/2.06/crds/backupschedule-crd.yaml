@@ -1,0 +1,70 @@
+# CustomResourceDefinition (module 2.06, Hands-on lab Part C).
+# Teaches the API server a new namespaced resource: BackupSchedule in group ops.example.com.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: backupschedules.ops.example.com   # MUST be <plural>.<group>
+spec:
+  group: ops.example.com                  # REST path: /apis/ops.example.com/v1/...
+  scope: Namespaced                       # or Cluster
+  names:
+    plural: backupschedules               # used in URLs and `k get backupschedules`
+    singular: backupschedule              # used on the CLI and in output
+    kind: BackupSchedule                  # used in manifests (kind: BackupSchedule)
+    shortNames:
+    - bks                                 # `k get bks`
+    categories:
+    - all                                 # include it in `k get all`
+  versions:
+  - name: v1
+    served: true                          # this version is reachable through the API
+    storage: true                         # exactly ONE version is the storage version in etcd
+    schema:
+      openAPIV3Schema:                    # structural schema: every field has a type
+        type: object
+        properties:
+          spec:
+            type: object
+            required: ["schedule", "target"]
+            x-kubernetes-validations:     # CEL rules (GA since v1.29), evaluated by the API server
+            - rule: "!(self.target == 'etcd' && self.retentionDays < 7)"
+              message: "etcd backups must be kept for at least 7 days"
+            properties:
+              schedule:
+                type: string
+                description: Cron expression, for example "0 2 * * *".
+                pattern: '^(\S+\s+){4}\S+$'   # five space-separated cron fields
+              target:
+                type: string
+                description: What to back up.
+                enum: ["etcd", "pvc", "namespace"]
+              retentionDays:
+                type: integer
+                description: How many days to keep each backup.
+                minimum: 1
+                maximum: 90
+                default: 14                   # filled in by the API server when omitted
+              suspend:
+                type: boolean
+                default: false
+          status:
+            type: object
+            properties:
+              lastBackupTime:
+                type: string
+                format: date-time
+    subresources:
+      status: {}                          # .status is written only via the /status subresource
+    additionalPrinterColumns:             # extra columns for `k get bks`
+    - name: Target
+      type: string
+      jsonPath: .spec.target
+    - name: Schedule
+      type: string
+      jsonPath: .spec.schedule
+    - name: Retention
+      type: integer
+      jsonPath: .spec.retentionDays
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp

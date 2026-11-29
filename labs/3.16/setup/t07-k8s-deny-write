@@ -1,0 +1,12 @@
+#include <tunables/global>
+
+# k8s-deny-write - AppArmor profile for Task 7 of the CKS mock exam (module 3.16).
+# 01-setup.sh copies this file to worker-1 as /opt/course/07/k8s-deny-write.
+# The profile NAME (the word after "profile") is what a Pod references, not the file name.
+
+profile k8s-deny-write flags=(attach_disconnected) {
+  #include <abstractions/base>
+
+  file,             # allow file access in general ...
+  deny /** w,       # ... but deny every write. Deny rules win over allow rules.
+}

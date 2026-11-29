@@ -1,0 +1,30 @@
+# 05-psa-levels-namespaces.yaml - one namespace per Pod Security level (module 3.08, lab part C).
+#
+#   k apply -f labs/3.08/05-psa-levels-namespaces.yaml
+#   k get ns -L pod-security.kubernetes.io/enforce,pod-security.kubernetes.io/warn
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: psa-privileged
+  labels:
+    pod-security.kubernetes.io/enforce: privileged      # anything goes (system/CNI/storage only)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: psa-baseline
+  labels:
+    pod-security.kubernetes.io/enforce: baseline        # block known privilege escalations
+    pod-security.kubernetes.io/enforce-version: v1.37   # pin the rules to the v1.37 definition
+    pod-security.kubernetes.io/warn: restricted         # but tell users what restricted would say
+    pod-security.kubernetes.io/warn-version: latest
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: psa-restricted
+  labels:
+    pod-security.kubernetes.io/enforce: restricted      # current hardening best practice
+    pod-security.kubernetes.io/enforce-version: v1.37
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

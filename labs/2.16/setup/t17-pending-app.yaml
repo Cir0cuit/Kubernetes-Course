@@ -1,0 +1,19 @@
+# Task 17: applied by break-task17.sh AFTER the fault is in place, so these Pods stay Pending.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pending-app
+  namespace: t17
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: pending-app
+  template:
+    metadata:
+      labels:
+        app: pending-app
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30

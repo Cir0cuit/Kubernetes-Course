@@ -1,0 +1,15 @@
+# Lab B (module 3.13): namespaces for the ValidatingAdmissionPolicy lab.
+# Only namespaces carrying the label below are checked by the bindings,
+# so kube-system and every other namespace keep working while you experiment.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    admission.course.io/policy: enforced
+---
+# Holds the parameter ConfigMap read by the allowed-registries policy.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: policy-config

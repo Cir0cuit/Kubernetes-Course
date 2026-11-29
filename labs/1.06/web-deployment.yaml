@@ -1,0 +1,34 @@
+# Module 1.06 — backend for the Services lab.
+# agnhost "netexec" is a tiny HTTP test server from the Kubernetes e2e test images.
+# GET /hostname returns the Pod name, so you can see which Pod answered a request.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: svc-lab
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web                # the Deployment manages Pods with this label
+  template:
+    metadata:
+      labels:
+        app: web              # the Services in this lab select on this label too
+        tier: backend
+    spec:
+      containers:
+      - name: web
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["netexec", "--http-port=8080"]   # listen for HTTP on 8080
+        ports:
+        - name: http          # a NAMED port: Services can target "http" instead of 8080
+          containerPort: 8080
+          protocol: TCP
+        readinessProbe:       # probes are covered in 1.10; here it only decides
+          httpGet:            # when a Pod counts as a "ready" endpoint
+            path: /healthz
+            port: http
+          periodSeconds: 5

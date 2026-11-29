@@ -1,0 +1,28 @@
+# opencost-values.yaml - point OpenCost at the Prometheus from Part A (module 4.03, Part B, optional).
+#
+# Install (on your computer):
+#   helm repo add opencost-charts https://opencost.github.io/opencost-helm-chart
+#   helm repo update
+#   helm install opencost opencost-charts/opencost --version 2.5.35 \
+#     -n opencost --create-namespace -f labs/4.03/cost/opencost-values.yaml
+#
+# OpenCost does not collect metrics itself: it reads them from Prometheus (kube-state-metrics,
+# cAdvisor, node-exporter) and multiplies usage/requests by prices. On kind there is no cloud
+# provider, so it uses its default "custom" price list - the numbers are illustrative, the
+# breakdown (by namespace, label, controller) is the lesson.
+opencost:
+  prometheus:
+    internal:
+      enabled: true
+      namespaceName: monitoring  # where kube-prometheus-stack runs
+      serviceName: kps-prometheus  # Service created by kube-prometheus-stack with fullnameOverride: kps
+      port: 9090
+  exporter:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+  ui:
+    enabled: true

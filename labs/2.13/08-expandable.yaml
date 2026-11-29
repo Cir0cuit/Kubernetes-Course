@@ -1,0 +1,42 @@
+# Module 2.13, lab part E: a class that ALLOWS expansion, backed by a provisioner that CANNOT expand.
+# allowVolumeExpansion is a permission checked by the API server; the actual resize needs a driver
+# with an expansion implementation (a CSI driver plus the external-resizer sidecar).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-expandable
+provisioner: rancher.io/local-path      # kind's provisioner (hostPath-backed, no resizer)
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true              # the API will now accept bigger requests
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grow-data
+  namespace: default
+spec:
+  storageClassName: local-expandable
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 256Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: grow-app
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: grow-data

@@ -1,0 +1,114 @@
+# s3-store.yaml - a throw-away, in-cluster S3-compatible object store for the Velero lab
+# (module 4.03, Part E). LAB ONLY: no TLS, a hard-coded key, and the data lives in an emptyDir, so
+# it disappears with the Pod. In production Velero writes to real object storage (S3, GCS, Azure
+# Blob, or an S3-compatible appliance) OUTSIDE the cluster it protects.
+#
+# Why not MinIO? Most older Velero tutorials (and Velero's own examples/minio folder) use MinIO.
+# The minio/minio GitHub repository was archived in 2026 and the minio/minio image is no longer
+# published on Docker Hub, so this lab uses Versity S3 Gateway (versitygw, Apache-2.0, active),
+# which serves a plain directory over the S3 API.
+#
+# Apply: kubectl apply -f labs/4.03/backup/s3-store.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storage
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-root
+  namespace: storage
+type: Opaque
+stringData:
+  ROOT_ACCESS_KEY: velero-lab
+  ROOT_SECRET_KEY: velero-lab-secret-123
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: s3
+  namespace: storage
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: s3
+  template:
+    metadata:
+      labels:
+        app: s3
+    spec:
+      containers:
+      - name: versitygw
+        image: versity/versitygw:v1.11.0
+        envFrom:
+        - secretRef:
+            name: s3-root          # ROOT_ACCESS_KEY / ROOT_SECRET_KEY = the S3 credentials
+        env:
+        - name: VGW_BACKEND        # serve a directory (POSIX file system) over S3
+          value: posix
+        - name: VGW_BACKEND_ARGS   # keep object metadata in a side directory instead of in xattrs,
+          value: "--sidecar /data/meta /data/s3"   # so it works on any file system
+        - name: VGW_PORT
+          value: ":7070"
+        ports:
+        - name: s3
+          containerPort: 7070
+        volumeMounts:
+        - name: objects
+          mountPath: /data/s3
+        - name: meta
+          mountPath: /data/meta
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 256Mi
+      volumes:
+      - name: objects
+        emptyDir: {}
+      - name: meta
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: s3
+  namespace: storage
+spec:
+  selector:
+    app: s3
+  ports:
+  - name: s3
+    port: 7070
+    targetPort: s3
+---
+# Create the bucket "velero" with the official AWS CLI image. The Job retries until the gateway
+# answers (backoffLimit), so it is safe to apply everything at once.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: make-bucket
+  namespace: storage
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: aws
+        image: amazon/aws-cli:2.42.5
+        command: ["aws", "--endpoint-url", "http://s3.storage.svc:7070", "s3", "mb", "s3://velero"]
+        env:
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef: {name: s3-root, key: ROOT_ACCESS_KEY}
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef: {name: s3-root, key: ROOT_SECRET_KEY}
+        - name: AWS_DEFAULT_REGION
+          value: us-east-1

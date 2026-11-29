@@ -1,0 +1,25 @@
+# Task 7 solution: AppArmor Localhost profile + seccomp RuntimeDefault. Module 3.16.
+# The profile must be LOADED on worker-1 first (on worker-1):
+#   sudo apparmor_parser -q /opt/course/07/k8s-deny-write
+#   sudo aa-status | grep k8s-deny-write
+# Then (on controlplane):
+#   k apply -f labs/3.16/solutions/t07-guarded.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: guarded
+  namespace: t07
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: worker-1     # the only node where the profile is loaded
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault               # Pod level: applies to every container
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "1d"]
+      securityContext:
+        appArmorProfile:                 # field since v1.30; the old annotation is deprecated
+          type: Localhost
+          localhostProfile: k8s-deny-write   # the profile NAME, not the file path

@@ -1,0 +1,50 @@
+# calico-custom-resources.yaml - Calico v3.33.1 "custom-resources.yaml", adapted to the course cluster.
+#
+# Runs on: controlplane (needs the admin kubeconfig), AFTER the Calico CRDs and the Tigera operator:
+#   kubectl create -f calico-custom-resources.yaml
+#
+# Two changes compared with the upstream file
+# (https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/custom-resources.yaml):
+#   1. ipPools[0].cidr is 10.244.0.0/16 (upstream: 192.168.0.0/16). Calico IP pools must lie inside the
+#      Pod CIDR you gave kubeadm (--pod-network-cidr / networking.podSubnet). 192.168.0.0/16 also overlaps
+#      many home networks and the VirtualBox host-only network 192.168.56.0/24.
+#   2. nodeAddressAutodetectionV4 uses the node's InternalIP as registered by the kubelet. On VMs with two
+#      network cards (Vagrant: NAT 10.0.2.15 + host-only 192.168.56.x) Calico would otherwise pick the first
+#      interface it finds, and Pod traffic between nodes would fail. On single-NIC VMs it changes nothing.
+#
+# If you use a different Pod CIDR, change BOTH kubeadm's value and the cidr line below.
+---
+apiVersion: operator.tigera.io/v1
+kind: Installation
+metadata:
+  name: default                       # the operator only acts on the Installation named "default"
+spec:
+  calicoNetwork:
+    nodeAddressAutodetectionV4:
+      kubernetes: NodeInternalIP      # use the IP shown in 'kubectl get nodes -o wide' (INTERNAL-IP)
+    ipPools:
+      - name: default-ipv4-ippool
+        blockSize: 26                 # each node grabs /26 blocks (64 Pod IPs) from the pool as needed
+        cidr: 10.244.0.0/16           # MUST be inside kubeadm's Pod CIDR
+        encapsulation: VXLANCrossSubnet   # plain routing inside one subnet, VXLAN tunnel across subnets
+        natOutgoing: Enabled          # Pods reach the internet through their node's IP
+        nodeSelector: all()           # the pool is usable on every node
+---
+# The Calico API server (lets kubectl manage projectcalico.org/v3 objects such as GlobalNetworkPolicy).
+apiVersion: operator.tigera.io/v1
+kind: APIServer
+metadata:
+  name: default
+spec: {}
+---
+# Goldmane: Calico's flow-log aggregator (part of the default install since Calico 3.30).
+apiVersion: operator.tigera.io/v1
+kind: Goldmane
+metadata:
+  name: default
+---
+# Whisker: Calico's web UI for observing flows (reads from Goldmane).
+apiVersion: operator.tigera.io/v1
+kind: Whisker
+metadata:
+  name: default

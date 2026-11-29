@@ -1,0 +1,78 @@
+# Module 2.07 lab, step 4: a Deployment that consumes configuration in every admin-relevant way.
+# Needs: namespace shop, ConfigMaps web-config and web-content, Secret web-secret (lab step 3).
+# Apply with: k apply -f labs/2.07/02-web-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+  labels:
+    app: web
+  annotations:
+    kubernetes.io/change-cause: "initial release nginx:1.30"   # shown by 'k rollout history'
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5          # keep 5 old ReplicaSets for rollback (default 10)
+  progressDeadlineSeconds: 120     # mark the rollout failed after 2 min without progress (default 600)
+  minReadySeconds: 5               # a new Pod must stay Ready 5 s before it counts as available
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                  # at most 1 Pod above replicas during a rollout (needs quota headroom!)
+      maxUnavailable: 0            # never drop below 3 available Pods during a rollout
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        tier: frontend
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        # No resources block on purpose: the LimitRange in namespace shop injects requests and limits.
+        envFrom:                   # pattern 2: every key of a ConfigMap becomes an env var
+        - configMapRef:
+            name: web-config
+        env:                       # pattern 1: one key of a Secret as one env var
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: web-secret
+              key: DB_PASSWORD
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          periodSeconds: 5
+        volumeMounts:
+        - name: html               # pattern 3: a whole ConfigMap as files
+          mountPath: /usr/share/nginx/html
+          readOnly: true
+        - name: app-config         # pattern 6: a projected volume merging several sources (its secret source uses items = pattern 4)
+          mountPath: /etc/web
+          readOnly: true
+      volumes:
+      - name: html
+        configMap:
+          name: web-content
+      - name: app-config
+        projected:
+          defaultMode: 0440        # octal file mode for every projected file (YAML octal; JSON needs decimal 288)
+          sources:
+          - configMap:
+              name: web-config     # all keys -> /etc/web/APP_COLOR, /etc/web/APP_MODE
+          - secret:
+              name: web-secret
+              items:               # only this key, under a chosen path
+              - key: API_TOKEN
+                path: secrets/api-token
+          - downwardAPI:
+              items:
+              - path: labels       # the Pod's own labels as a file
+                fieldRef:
+                  fieldPath: metadata.labels

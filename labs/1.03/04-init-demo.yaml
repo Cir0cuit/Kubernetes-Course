@@ -1,0 +1,49 @@
+# Module 1.03 - two init containers that must finish, in order, before nginx starts.
+#   1. wait-for-backend: blocks until a Service called "backend" exists in this namespace (DNS lookup)
+#   2. render-page:      writes index.html into a shared emptyDir volume
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-demo
+  labels:
+    app: init-demo
+spec:
+  volumes:
+  - name: html                 # scratch volume that lives exactly as long as the Pod
+    emptyDir: {}
+  initContainers:
+  - name: wait-for-backend
+    image: busybox:1.37
+    env:
+    - name: POD_NAMESPACE      # Downward API: the namespace this Pod runs in
+      valueFrom:
+        fieldRef:
+          fieldPath: metadata.namespace
+    # $(POD_NAMESPACE) below is replaced by Kubernetes before the shell ever runs
+    command: ["sh", "-c"]
+    args:
+    - |
+      until nslookup backend.$(POD_NAMESPACE).svc.cluster.local; do
+        echo "waiting for Service backend..."
+        sleep 2
+      done
+      echo "backend found"
+  - name: render-page
+    image: busybox:1.37
+    command: ["sh", "-c"]
+    args:
+    - |
+      echo "<h1>Rendered by an init container</h1>" > /work/index.html
+      echo "<p>Pod: $(hostname)</p>" >> /work/index.html
+    volumeMounts:
+    - name: html
+      mountPath: /work
+  containers:
+  - name: web
+    image: nginx:1.30
+    ports:
+    - containerPort: 80
+    volumeMounts:
+    - name: html
+      mountPath: /usr/share/nginx/html   # nginx serves the file the init container wrote
+      readOnly: true

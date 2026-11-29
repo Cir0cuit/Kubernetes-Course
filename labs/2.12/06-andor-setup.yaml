@@ -1,0 +1,79 @@
+# AND/OR trap lab (module 2.12).
+# Target: Pod web (app=web) in namespace andor-target, exposed by Service web:80.
+# Clients:
+#   andor-a/client       namespace labelled team=a, Pod labelled role=client
+#   andor-a/other        namespace labelled team=a, Pod WITHOUT role=client
+#   andor-target/local   same namespace as web, Pod labelled role=client
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: andor-target
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: andor-a
+  labels:
+    team: a
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: andor-target
+  labels:
+    app: web
+spec:
+  containers:
+    - name: web
+      image: nginx:1.30
+      ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: andor-target
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: local
+  namespace: andor-target
+  labels:
+    role: client
+spec:
+  containers:
+    - name: local
+      image: nginx:1.30      # used only as a curl client
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  namespace: andor-a
+  labels:
+    role: client
+spec:
+  containers:
+    - name: client
+      image: nginx:1.30
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other
+  namespace: andor-a
+  labels:
+    role: other
+spec:
+  containers:
+    - name: other
+      image: nginx:1.30

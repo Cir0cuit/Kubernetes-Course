@@ -1,0 +1,16 @@
+# Module 1.03 - debugging exercise: the container is never created. Find out why and fix it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken-config
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo db=$DB_HOST; sleep 3600"]
+    env:
+    - name: DB_HOST
+      valueFrom:
+        configMapKeyRef:       # ConfigMaps are covered in module 1.07
+          name: app-settings   # this ConfigMap does not exist (yet)
+          key: db_host

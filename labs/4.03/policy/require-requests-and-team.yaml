@@ -1,0 +1,45 @@
+# require-requests-and-team.yaml - a policy-as-code guardrail with the BUILT-IN
+# ValidatingAdmissionPolicy API (admissionregistration.k8s.io/v1, GA since Kubernetes 1.30).
+# Module 4.03, Part C. Nothing to install: the API server evaluates the CEL expressions itself.
+#
+# What it enforces, for Deployments in namespaces labeled guardrails=enabled:
+#   1. every container sets CPU and memory requests (no requests = no capacity planning, no cost data)
+#   2. the Deployment carries a "team" label (so cost and alerts can be routed to an owner)
+#
+# Apply: kubectl apply -f labs/4.03/policy/require-requests-and-team.yaml
+# The binding starts in Warn mode (roll-out step 1). Part C switches it to Deny.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: require-requests-and-team
+spec:
+  failurePolicy: Fail            # if a CEL expression errors at runtime, reject (fail closed)
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["apps"]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["deployments"]
+  validations:
+  - expression: >-
+      object.spec.template.spec.containers.all(c,
+        has(c.resources) && has(c.resources.requests) &&
+        'cpu' in c.resources.requests && 'memory' in c.resources.requests)
+    message: "every container must set resources.requests.cpu and resources.requests.memory"
+  - expression: "has(object.metadata.labels) && 'team' in object.metadata.labels"
+    message: "the Deployment must have a 'team' label (used for cost allocation and alert routing)"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: require-requests-and-team
+spec:
+  policyName: require-requests-and-team
+  # Roll-out step 1: Warn = allow the request but print a warning to the client.
+  # Add "Audit" to also record violations in the audit log (module 3.15).
+  # Roll-out step 2 (after teams fixed their manifests): ["Deny"].
+  validationActions: ["Warn"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        guardrails: enabled      # opt-in per namespace while you roll the policy out

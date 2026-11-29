@@ -1,0 +1,11 @@
+# Module 3.10 - namespace-wide STRICT mTLS for namespace "foo".
+# No selector  -> applies to every sidecar-injected workload in the namespace.
+# Name "default" is a convention (one namespace-wide policy per namespace), not a requirement.
+apiVersion: security.istio.io/v1     # older examples use v1beta1; v1 is current
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: foo
+spec:
+  mtls:
+    mode: STRICT                     # sidecars in foo accept ONLY mTLS; plaintext clients are rejected

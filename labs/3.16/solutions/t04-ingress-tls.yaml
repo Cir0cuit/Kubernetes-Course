@@ -1,0 +1,30 @@
+# Task 4 solution: Ingress with TLS. Module 3.16.
+# First create the TLS Secret from the provided files (imperative is fastest):
+#   k create secret tls secure-tls -n t04 --cert=/opt/course/04/tls.crt --key=/opt/course/04/tls.key
+# Then:
+#   k apply -f labs/3.16/solutions/t04-ingress-tls.yaml
+# Imperative equivalent:
+#   k create ingress secure-web -n t04 --class=exam-ingress \
+#     --rule="secure.example.com/*=web:80,tls=secure-tls"
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: secure-web
+  namespace: t04
+spec:
+  ingressClassName: exam-ingress
+  tls:
+    - hosts:
+        - secure.example.com      # must match a host in rules[] and the certificate's name
+      secretName: secure-tls      # type kubernetes.io/tls, same namespace as the Ingress
+  rules:
+    - host: secure.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

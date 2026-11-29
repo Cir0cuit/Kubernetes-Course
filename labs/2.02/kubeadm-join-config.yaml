@@ -1,0 +1,24 @@
+# kubeadm-join-config.yaml - join a WORKER with a config file instead of the long 'kubeadm join' line.
+# Used by the practice challenges of module 2.02.
+#
+# Runs on: the worker you are joining (worker-1 or worker-2), as root:
+#   sudo kubeadm join --config kubeadm-join-config.yaml
+#
+# Fill in the values marked "CHANGE ME". Get a fresh token and the CA hash on controlplane:
+#   sudo kubeadm token create --print-join-command
+# The printed line contains:  <apiServerEndpoint> --token <token> --discovery-token-ca-cert-hash sha256:<hash>
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: JoinConfiguration
+discovery:
+  bootstrapToken:
+    apiServerEndpoint: "192.168.56.10:6443"     # CHANGE ME: controlplane IP (or name) and port 6443
+    token: "abcdef.0123456789abcdef"            # CHANGE ME: bootstrap token (valid 24 h by default)
+    caCertHashes:
+      - "sha256:CHANGE-ME"                      # CHANGE ME: hash of the cluster CA public key
+    # unsafeSkipCAVerification: true            # NEVER in real clusters: trusts whatever answers on that address
+nodeRegistration:
+  name: worker-1                                # CHANGE ME: worker-1 or worker-2 (defaults to the hostname)
+  kubeletExtraArgs:                             # v1beta4: list of name/value pairs
+    - name: node-ip
+      value: "192.168.56.11"                    # CHANGE ME: this worker's IP (worker-2: 192.168.56.12 on Vagrant)

@@ -1,0 +1,16 @@
+# A constraint is an instance of the template: WHERE to apply it and WITH WHICH parameters.
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sAllowedRepos
+metadata:
+  name: shop-allowed-repos
+spec:
+  enforcementAction: deny             # deny | dryrun | warn
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    namespaces: ["shop"]
+  parameters:
+    repos:
+      - "docker.io/library/"
+      - "registry.k8s.io/"

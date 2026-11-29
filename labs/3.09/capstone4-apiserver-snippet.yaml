@@ -1,0 +1,69 @@
+# capstone4-apiserver-snippet.yaml - REFERENCE ONLY, not a complete manifest. Do not kubectl apply it.
+#
+# Module 3.09, lab C (source guide Capstone 4): every line that the four controls need in
+# /etc/kubernetes/manifests/kube-apiserver.yaml. Add only what your manifest is missing, in ONE edit.
+#   1. anonymous auth disabled    -> --authentication-config (anonymous only on health paths)
+#   2. NodeRestriction admission  -> --enable-admission-plugins=NodeRestriction (kubeadm default)
+#   3. encryption at rest         -> --encryption-provider-config (lab A)
+#   4. audit log                  -> --audit-policy-file + --audit-log-path (+ rotation flags)
+#
+# Files that must exist BEFORE you save the manifest:
+#   /etc/kubernetes/auth/auth-config.yaml     (AuthenticationConfiguration, see module 3.09 lab C step 2)
+#   /etc/kubernetes/audit/audit-policy.yaml   (audit Policy)
+#   /etc/kubernetes/enc/enc.yaml              (EncryptionConfiguration, lab A)
+# Back up first:  sudo cp /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/kube-apiserver.yaml.capstone4.bak
+#
+# Do NOT add --anonymous-auth=false: kubeadm's /livez and /readyz probes are anonymous, they would get
+# 401 and the kubelet would restart kube-apiserver in a loop. The flag also cannot be combined with
+# the 'anonymous' section of an AuthenticationConfiguration.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-apiserver
+  namespace: kube-system
+spec:
+  containers:
+  - name: kube-apiserver
+    command:
+    - kube-apiserver
+    # ... keep every existing flag ...
+    - --authentication-config=/etc/kubernetes/auth/auth-config.yaml    # control 1
+    - --enable-admission-plugins=NodeRestriction                       # control 2 (usually already there)
+    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml        # control 3
+    - --audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml      # control 4
+    - --audit-log-path=/var/log/kubernetes/audit/audit.log             # control 4
+    - --audit-log-maxage=30                                            # days to keep rotated files
+    - --audit-log-maxbackup=10                                         # number of rotated files
+    - --audit-log-maxsize=100                                          # MB before rotation
+    volumeMounts:
+    # ... keep every existing mount ...
+    - name: auth-config
+      mountPath: /etc/kubernetes/auth
+      readOnly: true
+    - name: enc
+      mountPath: /etc/kubernetes/enc
+      readOnly: true
+    - name: audit-policy
+      mountPath: /etc/kubernetes/audit
+      readOnly: true
+    - name: audit-log
+      mountPath: /var/log/kubernetes/audit
+      readOnly: false                      # the API server WRITES here
+  volumes:
+  # ... keep every existing volume ...
+  - name: auth-config
+    hostPath:
+      path: /etc/kubernetes/auth
+      type: DirectoryOrCreate
+  - name: enc
+    hostPath:
+      path: /etc/kubernetes/enc
+      type: DirectoryOrCreate
+  - name: audit-policy
+    hostPath:
+      path: /etc/kubernetes/audit
+      type: DirectoryOrCreate
+  - name: audit-log
+    hostPath:
+      path: /var/log/kubernetes/audit
+      type: DirectoryOrCreate

@@ -1,0 +1,55 @@
+# audit-policy-production.yaml - a starting point for a real cluster (module 3.15).
+# Goals: never log secret material, record every change with enough detail to rebuild it,
+#        record every read cheaply, and drop the high-volume noise nobody investigates.
+# Tune it: measure events per minute before and after (module 3.15, "Keeping the log useful").
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+- "RequestReceived"
+omitManagedFields: true            # drop metadata.managedFields from logged bodies (large, rarely useful)
+rules:
+# --- 1. Noise: drop it first -------------------------------------------------------------
+- level: None                      # probes and discovery from every component, many per second
+  nonResourceURLs: ["/healthz*", "/livez*", "/readyz*", "/version", "/metrics", "/openapi*"]
+- level: None                      # kube-proxy watching Services and EndpointSlices on every node
+  # kubeadm (and kind) run kube-proxy with a ServiceAccount token; system:kube-proxy is the
+  # certificate identity used in the docs example and some other installers.
+  users: ["system:serviceaccount:kube-system:kube-proxy", "system:kube-proxy"]
+  verbs: ["watch"]
+  resources:
+  - group: ""
+    resources: ["endpoints", "services", "services/status"]
+  - group: "discovery.k8s.io"
+    resources: ["endpointslices"]
+- level: None                      # kubelets reading their own Node objects
+  userGroups: ["system:nodes"]
+  verbs: ["get"]
+  resources:
+  - group: ""
+    resources: ["nodes", "nodes/status"]
+# --- 2. Material that contains credentials: metadata only, whatever the verb ----------------
+- level: Metadata
+  resources:
+  - group: ""
+    resources: ["secrets", "configmaps", "serviceaccounts/token"]   # token responses contain tokens
+  - group: "authentication.k8s.io"
+    resources: ["tokenreviews"]                                     # requests contain tokens
+# --- 3. Interactive access: who opened a shell, a tunnel, or read logs ---------------------
+- level: Metadata
+  resources:
+  - group: ""
+    resources: ["pods/exec", "pods/attach", "pods/portforward", "pods/proxy", "pods/log", "services/proxy"]
+# --- 4. Permission changes: full detail, so you can see exactly what was granted -----------
+- level: RequestResponse
+  verbs: ["create", "update", "patch", "delete", "deletecollection"]
+  resources:
+  - group: "rbac.authorization.k8s.io"
+  - group: "admissionregistration.k8s.io"   # webhooks and admission policies
+# --- 5. Reads: metadata is enough --------------------------------------------------------
+- level: Metadata
+  verbs: ["get", "list", "watch"]
+# --- 6. All other writes: the request body shows what was changed ------------------------
+- level: Request
+  verbs: ["create", "update", "patch", "delete", "deletecollection"]
+# --- 7. Catch-all (anything not matched above, e.g. non-resource POSTs) ---------------------
+- level: Metadata

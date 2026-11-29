@@ -1,0 +1,47 @@
+# Module 2.01 — a Deployment plus a ClusterIP Service, so you can look at the
+# forwarding rules kube-proxy programs on every node.
+#   kubectl apply -f labs/2.01/04-web-svc.yaml
+#   kubectl get endpointslice -l kubernetes.io/service-name=web
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: default
+  labels:
+    app: web
+    lab: "2.01"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: default
+  labels:
+    lab: "2.01"
+spec:
+  type: ClusterIP
+  selector:
+    app: web                  # must match the Pod template labels above
+  ports:
+  - name: http
+    port: 80                  # the Service (ClusterIP) port
+    targetPort: 80            # the container port traffic is forwarded to

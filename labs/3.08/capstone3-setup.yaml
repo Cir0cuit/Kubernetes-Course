@@ -1,0 +1,45 @@
+# capstone3-setup.yaml - builds the INSECURE starting state for Capstone 3 (module 3.08).
+#
+#   k apply -f labs/3.08/capstone3-setup.yaml
+#
+# What is wrong with it (on purpose), matching the source guide's task text:
+#   - runs as root (runAsUser: 0)
+#   - writable root filesystem (readOnlyRootFilesystem not set)
+#   - the default ServiceAccount token is mounted (automountServiceAccountToken not disabled)
+#   - adds the NET_ADMIN capability
+# The namespace "core" starts with NO Pod Security labels, so this Deployment is admitted.
+#
+# The image is the same one the source guide's solution uses (nginx-unprivileged, moved to the
+# nginx/ namespace and updated to 1.30). Because the "legacy" app already uses it, hardening it
+# does not require swapping the application for a different one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: core
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-api
+  namespace: core
+  labels:
+    app: legacy-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: legacy-api
+  template:
+    metadata:
+      labels:
+        app: legacy-api
+    spec:
+      containers:
+        - name: api
+          image: nginx/nginx-unprivileged:1.30
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsUser: 0                 # root - insecure on purpose
+            capabilities:
+              add: ["NET_ADMIN"]         # can reconfigure the Pod's network stack - insecure on purpose

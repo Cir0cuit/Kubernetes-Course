@@ -1,0 +1,29 @@
+# DELIBERATELY INSECURE - module 3.11 static-analysis exercise. SCAN ONLY, NEVER APPLY.
+# Run kubesec, kube-linter and "trivy config" against it and count the findings.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-api
+  namespace: supply-chain
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: legacy-api
+  template:
+    metadata:
+      labels:
+        app: legacy-api
+    spec:
+      containers:
+      - name: api
+        image: registry.example.com/team/legacy-api:latest   # floating tag
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        securityContext:
+          privileged: true                                     # full access to the node
+          allowPrivilegeEscalation: true
+          capabilities:
+            add: ["SYS_ADMIN"]
+        # no runAsNonRoot, no readOnlyRootFilesystem, no seccompProfile, no resources, no probes

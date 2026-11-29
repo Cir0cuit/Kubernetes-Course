@@ -1,0 +1,18 @@
+# Strategic merge patch (module 2.06, Hands-on lab Part B).
+# It looks like a partial Deployment. Kustomize finds the target by kind + name (the BASE name, "web"),
+# then merges these fields into it. Lists of containers are merged by the container `name` key.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  template:
+    spec:
+      containers:
+      - name: nginx            # merge key: must match the container name in the base
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            memory: 128Mi

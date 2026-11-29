@@ -1,0 +1,21 @@
+# Module 2.10 — NodePort Service for the "web" Pods on the fixed port 30080.
+# The course kind cluster maps 127.0.0.1:30080 on your computer to port 30080 of the control-plane
+# node container (labs/kind/course-cluster.yaml, extraPortMappings).
+#
+#   k apply -f labs/2.10/03-nodeport.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-np
+  namespace: net-lab
+spec:
+  type: NodePort
+  selector:
+    app: web
+  externalTrafficPolicy: Cluster     # the default: any node forwards to any ready Pod (source IP is SNATed)
+  ports:
+  - name: http
+    port: 80                         # ClusterIP port (a NodePort Service also gets a ClusterIP)
+    targetPort: http                 # container port named "http" (8080)
+    nodePort: 30080                  # must be inside --service-node-port-range (default 30000-32767)
+    protocol: TCP

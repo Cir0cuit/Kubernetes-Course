@@ -1,0 +1,91 @@
+# finance-setup.yaml - creates finding (3) of Solved Lab 6 (module 3.02).
+#
+# What it builds on purpose (this is the VULNERABLE starting state):
+#   - namespace finance
+#   - ServiceAccount audit-bot
+#   - ClusterRoleBinding audit-bot-admin -> cluster-admin   (far too much power)
+#   - a ConfigMap the bot legitimately needs to read, and a Secret it must NOT read
+#   - Deployment audit-bot, pinned to worker-1, that auto-mounts the SA token
+#
+# Apply from wherever your kubectl works (your computer or controlplane):
+#   k apply -f labs/3.02/finance-setup.yaml
+# Remove everything again:
+#   k delete -f labs/3.02/finance-setup.yaml --ignore-not-found
+#
+# On kind, change the nodeSelector value worker-1 to course-worker (or delete the nodeSelector).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finance
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: audit-bot
+  namespace: finance
+# no automountServiceAccountToken field -> defaults to true (the finding)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: audit-bot-admin
+subjects:
+- kind: ServiceAccount
+  name: audit-bot
+  namespace: finance
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin          # the dangerous part: full control of the whole cluster
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-settings
+  namespace: finance
+data:
+  schedule: "daily"
+  report-bucket: "finance-reports"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bank-api-key
+  namespace: finance
+type: Opaque
+stringData:
+  api-key: "not-a-real-key-but-pretend-it-is"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-bot
+  namespace: finance
+  labels:
+    app: audit-bot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-bot
+  template:
+    metadata:
+      labels:
+        app: audit-bot
+    spec:
+      serviceAccountName: audit-bot
+      nodeSelector:
+        kubernetes.io/hostname: worker-1   # so the kubelet attack in step 0.4 targets this Pod
+      containers:
+      - name: bot
+        # Stand-in for the real audit tool. Debian-based nginx includes curl,
+        # which lets you play the attacker from inside the container.
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi

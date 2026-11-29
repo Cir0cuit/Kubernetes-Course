@@ -1,0 +1,32 @@
+# kube-apiserver-audit-snippet.yaml - the three additions for Solved Lab 10 Part A (module 3.15).
+# This is a FRAGMENT. Merge each block into the existing lists of
+# /etc/kubernetes/manifests/kube-apiserver.yaml; do not replace the lists.
+# Back up the manifest to /tmp/ first, never inside /etc/kubernetes/manifests/.
+spec:
+  containers:
+  - command:
+    - kube-apiserver
+    # ... every existing flag stays ...
+    - --audit-policy-file=/etc/kubernetes/audit/policy.yaml     # which requests, at which level
+    - --audit-log-path=/var/log/kubernetes/audit/audit.log      # enables the log backend
+    - --audit-log-maxage=30                                     # delete rotated files older than 30 days
+    - --audit-log-maxbackup=10                                  # keep at most 10 rotated files
+    - --audit-log-maxsize=100                                   # rotate when audit.log reaches 100 MB
+    volumeMounts:
+    # ... every existing mount stays ...
+    - name: audit-policy
+      mountPath: /etc/kubernetes/audit/policy.yaml              # same path inside the container as on the node
+      readOnly: true                                            # the API server only reads the policy
+    - name: audit-log
+      mountPath: /var/log/kubernetes/audit
+      readOnly: false                                           # the API server WRITES here
+  volumes:
+  # ... every existing volume stays ...
+  - name: audit-policy
+    hostPath:
+      path: /etc/kubernetes/audit/policy.yaml
+      type: File                                                # the file must already exist on the node
+  - name: audit-log
+    hostPath:
+      path: /var/log/kubernetes/audit
+      type: DirectoryOrCreate                                   # created by the kubelet if missing

@@ -1,0 +1,11 @@
+# Module 3.10 - mesh-wide STRICT mTLS.
+# A PeerAuthentication WITHOUT a selector in the Istio ROOT namespace (istio-system by default)
+# applies to every workload in the mesh. A selector in the root namespace is ignored.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: istio-system
+spec:
+  mtls:
+    mode: STRICT

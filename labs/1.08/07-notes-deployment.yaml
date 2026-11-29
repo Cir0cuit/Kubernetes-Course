@@ -1,0 +1,35 @@
+# Module 1.08, lab part D2: a Deployment whose Pods use the dynamically provisioned PVC.
+# Every Pod start appends one line to /data/notes.txt. Replace the Pod and the lines survive.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-app
+  labels:
+    lab: storage-basics
+spec:
+  replicas: 1                     # one writer; the volume is ReadWriteOnce
+  selector:
+    matchLabels:
+      app: notes-app
+  template:
+    metadata:
+      labels:
+        app: notes-app
+    spec:
+      containers:
+      - name: app
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          trap 'exit 0' TERM
+          echo "$(date +%T) started by pod $HOSTNAME" >> /data/notes.txt
+          while true; do sleep 1; done
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: notes-data   # created by 06-dynamic-pvc.yaml

@@ -1,0 +1,64 @@
+# Task 5 solution: static hostPath PV pinned to worker-1, a PVC that binds to it, and a Deployment using it.
+# Apply on controlplane:  k apply -f labs/2.16/solutions/t05-storage.yaml
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: logs-pv                     # PVs are cluster-scoped: no namespace
+spec:
+  capacity:
+    storage: 200Mi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain   # keep the data when the PVC is deleted
+  storageClassName: manual                # only PVCs asking for class "manual" can bind
+  hostPath:
+    path: /mnt/data/t05
+    type: DirectoryOrCreate
+  nodeAffinity:                           # hostPath data exists on ONE node: pin every user of this PV there
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - worker-1
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: logs-pvc
+  namespace: t05
+spec:
+  storageClassName: manual
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi                      # smaller than the PV is fine: the claim gets the whole 200Mi PV
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logger
+  namespace: t05
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: logger
+  template:
+    metadata:
+      labels:
+        app: logger
+    spec:
+      containers:
+        - name: logger
+          image: busybox:1.37
+          command: ["sh", "-c", "while true; do date >> /data/log.txt; sleep 10; done"]
+          volumeMounts:
+            - name: logs
+              mountPath: /data
+      volumes:
+        - name: logs
+          persistentVolumeClaim:
+            claimName: logs-pvc

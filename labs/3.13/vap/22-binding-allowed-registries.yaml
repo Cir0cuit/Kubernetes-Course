@@ -1,0 +1,15 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: allowed-registries-binding.course.io
+spec:
+  policyName: allowed-registries.course.io
+  validationActions: [Deny]
+  paramRef:
+    name: allowed-registries
+    namespace: policy-config          # where the ConfigMap lives
+    parameterNotFoundAction: Deny     # required field: no ConfigMap -> apply failurePolicy (Fail = reject)
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        admission.course.io/policy: enforced

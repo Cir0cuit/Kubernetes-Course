@@ -1,0 +1,30 @@
+# 07-gw-cert-manager.yaml - module 3.04
+# The same Gateway, now asking cert-manager for its certificate. The annotation names the Issuer;
+# cert-manager reads every listener that has a hostname, tls.mode Terminate and a certificateRefs
+# name, creates a Certificate object for it, and stores the signed key pair in that Secret.
+# Requires cert-manager installed with config.gatewayAPI.enabled=true.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: secure-gw
+  namespace: secure-web
+  annotations:
+    cert-manager.io/issuer: lab-ca         # use cert-manager.io/cluster-issuer for a ClusterIssuer
+spec:
+  gatewayClassName: eg
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: "secure.example.com"
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: "secure.example.com"         # becomes the certificate's DNS SAN
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: secure-web-cm-tls            # cert-manager creates and renews this Secret
+    allowedRoutes:
+      namespaces:
+        from: Same

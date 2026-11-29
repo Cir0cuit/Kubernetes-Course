@@ -1,0 +1,44 @@
+# Vagrantfile for the Level 2-3 VM lab: controlplane, worker-1, worker-2 (Ubuntu 24.04, VirtualBox).
+# Usage (from the folder that contains this file):
+#   vagrant up            # create and boot all three VMs
+#   vagrant status        # list them
+#   vagrant ssh controlplane
+#   vagrant halt          # stop all VMs
+#   vagrant destroy -f    # delete all VMs
+# Kubernetes itself is installed in module 2.02.
+
+NODES = {
+  "controlplane" => "192.168.56.10",
+  "worker-1"     => "192.168.56.11",
+  "worker-2"     => "192.168.56.12",
+}
+
+# Written into /etc/hosts on every VM so "ssh worker-1" and "ping controlplane" work by name.
+HOSTS_SCRIPT = <<~SHELL
+  set -e
+  grep -q "192.168.56.10 controlplane" /etc/hosts || cat >> /etc/hosts <<'EOF'
+  192.168.56.10 controlplane
+  192.168.56.11 worker-1
+  192.168.56.12 worker-2
+  EOF
+  apt-get update -y
+  apt-get install -y bash-completion vim curl jq
+SHELL
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"        # built with VirtualBox 7.2 and tested with Vagrant 2.4.9
+
+  NODES.each do |name, ip|
+    config.vm.define name do |node|
+      node.vm.hostname = name                  # Kubernetes uses the hostname as the node name
+      # Host-only network. On Linux and macOS hosts VirtualBox only allows 192.168.56.0/21 by default.
+      node.vm.network "private_network", ip: ip
+      node.vm.provider "virtualbox" do |vb|
+        vb.name   = "k8s-#{name}"
+        vb.cpus   = 2                          # kubeadm needs at least 2 CPUs on the control plane
+        vb.memory = 4096                       # 4 GB; 2048 is the kubeadm minimum if your computer is small
+      end
+      node.vm.provision "shell", inline: HOSTS_SCRIPT
+    end
+  end
+end

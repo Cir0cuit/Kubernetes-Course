@@ -1,0 +1,23 @@
+# Module 1.08, lab part B2: why hostPath is dangerous.
+# A plain Pod, no special privileges, mounts the node's /etc/kubernetes READ-ONLY
+# and can read the kubelet's credentials. Lab cluster only. Never do this in a real cluster.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hp-peek
+  labels:
+    lab: storage-basics
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: node-k8s
+      mountPath: /node-etc-kubernetes
+      readOnly: true
+  volumes:
+  - name: node-k8s
+    hostPath:
+      path: /etc/kubernetes
+      type: Directory            # must already exist on the node, otherwise the Pod fails to start

@@ -1,0 +1,21 @@
+# pod.yaml -- the corrected version of broken-pod.yaml (module 0.04).
+# Compare the two files with:  diff broken-pod.yaml pod.yaml
+apiVersion: v1                  # API group/version. Core group objects use just "v1".
+kind: Pod                       # Which type of object this is.
+metadata:                       # Identity: who is this object?
+  name: web                     # Unique per namespace and kind. Lowercase, digits, '-' and '.'.
+  labels:                       # Free-form key/value tags. Values are strings.
+    app: web
+    tier: frontend              # Same indentation as app: (a sibling key).
+spec:                           # Desired state: what you want.
+  containers:                   # A list: each item starts with "- ".
+  - name: web
+    image: nginx:1.30           # Pinned tag, never :latest.
+    imagePullPolicy: IfNotPresent   # Field names are case-sensitive and must be spelled exactly.
+    ports:
+    - containerPort: 80         # An integer. "80" (quoted) is a string and is rejected.
+    env:
+    - name: ENABLE_CACHE
+      value: "yes"              # Env values are strings. Unquoted yes is a boolean in YAML 1.1.
+    - name: LOG_LEVEL           # Indented with spaces only. YAML forbids tabs for indentation.
+      value: debug

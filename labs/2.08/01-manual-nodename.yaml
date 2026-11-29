@@ -1,0 +1,19 @@
+# 01-manual-nodename.yaml - manual scheduling: the Pod names its node itself.
+# Because spec.nodeName is already set, kube-scheduler never looks at this Pod.
+# The kubelet on that node starts it directly - even on a tainted control-plane node
+# (NoSchedule taints are checked by the scheduler, which is skipped here).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: manual
+  labels:
+    lab: sched
+spec:
+  nodeName: course-control-plane   # on kubeadm VMs: controlplane
+  containers:
+  - name: web
+    image: nginx:1.30
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi

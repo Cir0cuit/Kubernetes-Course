@@ -1,0 +1,30 @@
+# Challenge 3 (module 2.14): Pods that never get scheduled. Apply: k apply -f labs/2.14/challenges/c3-checkout.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: store
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: store
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      nodeSelector:
+        disktype: ssd          # no node in the course cluster carries this label
+      containers:
+      - name: app
+        image: nginx:1.30
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi

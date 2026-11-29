@@ -1,0 +1,47 @@
+# Task 4 (Ingress with TLS) - starting state. Module 3.16.
+# A backend Deployment + Service and an IngressClass. No Ingress controller is installed on purpose:
+# ingress-nginx is retired (March 2026) and the task is graded on the objects, not on live traffic.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t04
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: exam-ingress
+spec:
+  controller: example.com/exam-ingress-controller   # placeholder controller name; nothing serves it
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: t04
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: t04
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80

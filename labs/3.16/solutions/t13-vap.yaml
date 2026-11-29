@@ -1,0 +1,33 @@
+# Task 13 solution: allow only two registries with a ValidatingAdmissionPolicy (GA since v1.30). Module 3.16.
+#   k apply -f labs/3.16/solutions/t13-vap.yaml
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: allowed-registries
+spec:
+  failurePolicy: Fail                    # if the CEL cannot be evaluated, reject (fail closed)
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          c.image.startsWith('registry.k8s.io/') || c.image.startsWith('gcr.io/distroless/'))
+        && (!has(object.spec.initContainers) || object.spec.initContainers.all(c,
+          c.image.startsWith('registry.k8s.io/') || c.image.startsWith('gcr.io/distroless/')))
+      message: "images must come from registry.k8s.io/ or gcr.io/distroless/"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: allowed-registries-binding
+spec:
+  policyName: allowed-registries
+  validationActions: ["Deny"]            # Warn / Audit only report; Deny rejects
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        registry-policy: enforced        # only namespaces carrying this label

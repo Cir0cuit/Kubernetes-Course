@@ -1,0 +1,18 @@
+# 13-pod-my-scheduler.yaml - a Pod that asks for the second scheduler by name.
+# If no scheduler with that name is running, the Pod stays Pending forever
+# (no event explains why - nobody is looking at it).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: custom-scheduled
+  labels:
+    lab: sched
+spec:
+  schedulerName: my-scheduler      # default is "default-scheduler"
+  containers:
+  - name: web
+    image: nginx:1.30
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi

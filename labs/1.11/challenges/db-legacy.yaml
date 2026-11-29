@@ -1,0 +1,75 @@
+# Module 1.11 - practice challenge 4 (hard).
+# A second PostgreSQL StatefulSet, written by copying a pre-2025 tutorial and bumping the image
+# to postgres:18. Apply it to the "todo" namespace, find out why db-legacy-0 never becomes Ready,
+# and fix it WITHOUT changing the image tag.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-legacy
+  namespace: todo
+  labels:
+    app: todo
+    tier: db-legacy
+spec:
+  clusterIP: None
+  selector:
+    app: todo
+    tier: db-legacy
+  ports:
+  - name: postgres
+    port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db-legacy
+  namespace: todo
+  labels:
+    app: todo
+    tier: db-legacy
+spec:
+  serviceName: db-legacy
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo
+      tier: db-legacy
+  template:
+    metadata:
+      labels:
+        app: todo
+        tier: db-legacy
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:18
+        ports:
+        - name: postgres
+          containerPort: 5432
+        env:
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-credentials
+              key: POSTGRES_PASSWORD
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+        readinessProbe:
+          exec:
+            command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+          periodSeconds: 5
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 1Gi

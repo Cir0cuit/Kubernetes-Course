@@ -1,0 +1,18 @@
+# Module 2.13, Solved Lab 4, step 2a: write a marker file into the claimed volume.
+# Updated from the source guide: busybox:1.36 is frozen; this course pins busybox:1.37.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writer-pod
+spec:
+  containers:
+  - name: writer
+    image: busybox:1.37
+    command: ["/bin/sh", "-c", "echo 'CKA-PERSISTENCE-OK' > /data/record.txt && sleep 3600"]
+    volumeMounts:
+    - name: archive
+      mountPath: /data                  # the PV's directory appears here
+  volumes:
+  - name: archive
+    persistentVolumeClaim:
+      claimName: pvc-archive            # the Pod names the CLAIM, never the PV

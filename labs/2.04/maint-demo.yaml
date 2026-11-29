@@ -1,0 +1,122 @@
+# maint-demo.yaml - workloads for the node-maintenance drills (module 2.04, lab Part A).
+#
+# Runs on: controlplane (or your computer on kind):  kubectl apply -f maint-demo.yaml
+# kind users: the node name is course-worker, not worker-1. Apply with:
+#   sed 's/worker-1/course-worker/' maint-demo.yaml | kubectl apply -f -
+#
+# What it creates in namespace 'maint':
+#   - Deployment 'web'   : 3 nginx replicas spread over the workers, guarded by a PodDisruptionBudget
+#   - PDB 'web-pdb'      : at least 2 'web' Pods must stay available during voluntary disruptions (drain)
+#   - Deployment 'cache' : 1 Pod with an emptyDir volume, preferring worker-1 -> drain needs --delete-emptydir-data
+#   - Pod 'bare'         : a Pod with NO controller, pinned to worker-1  -> drain needs --force (and the Pod is lost)
+# Clean up:  kubectl delete namespace maint
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: maint
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: maint
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # Spread the replicas over the nodes so that draining one worker really evicts something.
+      # ScheduleAnyway = a preference, not a hard rule (replacements may pile up on one node during a drain).
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: web
+      containers:
+        - name: nginx
+          image: nginx:1.30
+          ports:
+            - containerPort: 80
+          # Ready only when nginx answers. A PDB counts only READY Pods as "available",
+          # so the probe decides how fast a drain may continue.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+  namespace: maint
+spec:
+  minAvailable: 2            # with 3 replicas: at most 1 Pod may be evicted at a time
+  selector:
+    matchLabels:
+      app: web               # must match the Pod labels, not the Deployment name
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+  namespace: maint
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      affinity:
+        nodeAffinity:
+          # Prefer worker-1 so the drill finds this Pod there; it may still land elsewhere if worker-1 is full.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: ["worker-1"]
+      terminationGracePeriodSeconds: 5   # busybox 'sleep' ignores SIGTERM; do not wait the default 30 s
+      containers:
+        - name: cache
+          image: busybox:1.37
+          command: ["sh", "-c", "date > /cache/started-at; sleep 86400"]
+          volumeMounts:
+            - name: scratch
+              mountPath: /cache
+      volumes:
+        - name: scratch
+          emptyDir: {}       # node-local scratch space: deleted together with the Pod
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bare
+  namespace: maint
+  labels:
+    app: bare
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: worker-1   # pinned to worker-1 on purpose
+  terminationGracePeriodSeconds: 5
+  containers:
+    - name: sleeper
+      image: busybox:1.37
+      command: ["sleep", "86400"]

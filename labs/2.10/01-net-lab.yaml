@@ -1,0 +1,86 @@
+# Module 2.10 — base workload for the cluster networking lab.
+#
+# Creates:
+#   - namespace net-lab
+#   - Deployment "web": 3 agnhost netexec Pods (HTTP on 8080; GET /hostname returns the Pod name,
+#     GET /clientip returns the source IP:port the server saw, which shows you whether NAT happened;
+#     netexec also runs its UDP echo server on 8081, which its /healthz endpoint depends on)
+#   - Service "web": ClusterIP, port 80 -> named container port "http" (8080)
+#   - Pod "client": an agnhost Pod that just sleeps ("pause"); it has curl, dig, nslookup and nc
+#
+# Apply (on your computer, from the repository root):
+#   k apply -f labs/2.10/01-net-lab.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: net-lab
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: net-lab
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web                     # the Service below selects on this label
+    spec:
+      # Spread the 3 replicas over the nodes so that some Pod-to-Pod traffic crosses nodes.
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: web
+      containers:
+      - name: web
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        # Keep netexec's default UDP server (port 8081): with --udp-port=-1, agnhost's /healthz
+        # answers 412 forever and the readiness probe below never passes.
+        args: ["netexec", "--http-port=8080"]
+        ports:
+        - name: http                 # named port; the Service targets "http", not a number
+          containerPort: 8080
+          protocol: TCP
+        readinessProbe:              # only Ready Pods become "ready" endpoints of the Service
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: net-lab
+spec:
+  type: ClusterIP                    # the default; written out for clarity
+  selector:
+    app: web
+  ports:
+  - name: http                       # named Service port -> SRV record _http._tcp.web.net-lab.svc.cluster.local
+    port: 80                         # the port clients use on the ClusterIP
+    targetPort: http                 # resolved per Pod to its containerPort named "http" (8080)
+    protocol: TCP
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  namespace: net-lab
+  labels:
+    app: client                      # NOT app=web, so no Service in this lab selects it
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: client
+    image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+    args: ["pause"]                  # sleep forever; you exec into it to run curl/dig/nslookup

@@ -1,0 +1,66 @@
+# Module 1.09 - a StatefulSet with its headless Service.
+# Each Pod (web-0, web-1, web-2) gets its own PVC (data-web-0, ...) and a stable
+# DNS name (web-0.web.workloads.svc.cluster.local, ...).
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  clusterIP: None                # "headless": no virtual IP, DNS returns the Pod IPs
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 80
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: web
+spec:
+  serviceName: web               # the headless Service that gives Pods their DNS names
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web                   # must match the template labels
+  podManagementPolicy: OrderedReady   # default: create 0,1,2 one by one; delete 2,1,0
+  updateStrategy:
+    type: RollingUpdate          # default; updates go from the highest ordinal down
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      terminationGracePeriodSeconds: 10
+      initContainers:
+      - name: init-page          # write the page only once; later restarts keep the old file
+        image: busybox:1.37
+        command: ["sh", "-c"]
+        args:
+        - |
+          if [ ! -f /data/index.html ]; then
+            echo "I am $(hostname); my data was created at $(date -u '+%H:%M:%S')" > /data/index.html
+          fi
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      containers:
+      - name: nginx
+        image: nginx:1.30
+        ports:
+        - name: http
+          containerPort: 80
+        volumeMounts:
+        - name: data
+          mountPath: /usr/share/nginx/html
+  volumeClaimTemplates:          # one PVC per Pod, named <template>-<pod> = data-web-0 ...
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      # no storageClassName: the default StorageClass is used ("standard" on kind)
+      resources:
+        requests:
+          storage: 100Mi

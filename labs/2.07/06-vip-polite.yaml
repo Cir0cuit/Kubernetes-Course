@@ -1,0 +1,19 @@
+# Module 2.07 lab, step 13: a high-priority but NON-preempting Pod. It stays Pending; nobody is evicted.
+#   sed "s/CPU_REQUEST/${REQ}/" labs/2.07/06-vip-polite.yaml | k apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: vip-polite
+  namespace: prio-lab
+spec:
+  priorityClassName: shop-polite            # value 500000, preemptionPolicy: Never
+  terminationGracePeriodSeconds: 5
+  nodeSelector:
+    kubernetes.io/hostname: course-worker2
+  containers:
+  - name: vip
+    image: busybox:1.37
+    command: ["sleep", "36000"]
+    resources:
+      requests:
+        cpu: CPU_REQUEST

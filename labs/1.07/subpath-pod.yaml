@@ -1,0 +1,20 @@
+# Module 1.07 lab: the subPath trap.
+# Mounting ONE key with subPath keeps the other files of the directory visible,
+# but a subPath mount never receives ConfigMap updates.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: subpath-demo
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.30
+    volumeMounts:
+    - name: content
+      mountPath: /usr/share/nginx/html/index.html   # a file path, not a directory
+      subPath: index.html                           # the key inside the ConfigMap
+      readOnly: true
+  volumes:
+  - name: content
+    configMap:
+      name: web-content

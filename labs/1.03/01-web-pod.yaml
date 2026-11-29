@@ -1,0 +1,31 @@
+# Module 1.03 - a single-container Pod with every common field commented.
+# Apply:  kubectl apply -f labs/1.03/01-web-pod.yaml
+apiVersion: v1                 # Pods live in the core API group, version v1
+kind: Pod
+metadata:
+  name: web                    # unique within the namespace
+  labels:                      # key/value tags used by selectors (module 1.04)
+    app: web
+    tier: frontend
+  annotations:                 # free-form notes for humans and tools, never used for selection
+    course/module: "1.03"
+spec:
+  restartPolicy: Always        # the default: restart the container whenever it exits
+  terminationGracePeriodSeconds: 30   # the default: seconds between SIGTERM and SIGKILL on delete
+  containers:
+  - name: nginx                # container name, used by `kubectl logs/exec -c <name>`
+    image: nginx:1.30          # always pin a tag, never :latest
+    imagePullPolicy: IfNotPresent      # default for a pinned tag: pull only if the node lacks the image
+    ports:
+    - name: http
+      containerPort: 80        # informational: documents the port the process listens on
+      protocol: TCP
+    env:
+    - name: GREETING           # a plain environment variable
+      value: "hello from the pod spec"
+    resources:                 # covered in depth in module 1.10
+      requests:                # what the scheduler reserves for this container on a node
+        cpu: 50m
+        memory: 64Mi
+      limits:                  # hard ceiling; going over the memory limit gets the container OOMKilled
+        memory: 128Mi

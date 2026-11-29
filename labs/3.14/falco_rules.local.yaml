@@ -1,0 +1,11 @@
+# /etc/falco/falco_rules.local.yaml - module 3.14, Lab A (source guide Solved Lab 10 Part B, corrected)
+# Loaded after /etc/falco/falco_rules.yaml, so it can use the default macros open_read and container.
+# Validate together with the default file:
+#   sudo falco -V /etc/falco/falco_rules.yaml -V /etc/falco/falco_rules.local.yaml
+- rule: Container Read Shadow File
+  desc: Detect any container process attempting to read /etc/shadow
+  condition: >
+    open_read and container and fd.name = /etc/shadow
+  output: >
+    ALERT_SHADOW,%evt.time,%user.uid,%container.id,%container.name,%proc.name,%fd.name
+  priority: CRITICAL

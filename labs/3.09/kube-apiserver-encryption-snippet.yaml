@@ -1,0 +1,35 @@
+# kube-apiserver-encryption-snippet.yaml - REFERENCE ONLY, not a complete manifest. Do not kubectl apply it.
+#
+# Module 3.09, lab A step 4: the three additions that turn on encryption at rest in
+# /etc/kubernetes/manifests/kube-apiserver.yaml on a kubeadm control-plane node. Same fragment as the
+# official how-to (kubernetes.io/docs/tasks/administer-cluster/encrypt-data/).
+#
+# Before editing, back up the manifest OUTSIDE the manifests directory (the kubelet runs every file in it):
+#   sudo cp /etc/kubernetes/manifests/kube-apiserver.yaml /tmp/kube-apiserver.yaml.bak
+# Then merge these lines into the EXISTING lists with: sudo vim /etc/kubernetes/manifests/kube-apiserver.yaml
+# The encryption file itself must already exist: /etc/kubernetes/enc/enc.yaml (mode 600, root).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-apiserver
+  namespace: kube-system
+spec:
+  containers:
+  - name: kube-apiserver
+    command:
+    - kube-apiserver
+    # ... keep every existing flag ...
+    - --encryption-provider-config=/etc/kubernetes/enc/enc.yaml   # ADD: path as seen INSIDE the container
+    # Optional: reload enc.yaml automatically (polled every minute) instead of restarting after each change
+    # - --encryption-provider-config-automatic-reload=true
+    volumeMounts:
+    # ... keep every existing mount ...
+    - name: enc                          # ADD: must match the volume name below
+      mountPath: /etc/kubernetes/enc     # ADD: mount the DIRECTORY, so edits (new inode) are visible
+      readOnly: true                     # ADD
+  volumes:
+  # ... keep every existing volume ...
+  - name: enc                            # ADD
+    hostPath:
+      path: /etc/kubernetes/enc          # ADD: directory on the node
+      type: DirectoryOrCreate            # ADD: creates an EMPTY dir if missing - the file must still exist

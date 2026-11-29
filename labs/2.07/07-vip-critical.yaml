@@ -1,0 +1,19 @@
+# Module 2.07 lab, step 14: a high-priority, preempting Pod. The scheduler evicts the filler Pod to make room.
+#   sed "s/CPU_REQUEST/${REQ}/" labs/2.07/07-vip-critical.yaml | k apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: vip-critical
+  namespace: prio-lab
+spec:
+  priorityClassName: shop-critical          # value 1000000, preemptionPolicy: PreemptLowerPriority
+  terminationGracePeriodSeconds: 5
+  nodeSelector:
+    kubernetes.io/hostname: course-worker2
+  containers:
+  - name: vip
+    image: busybox:1.37
+    command: ["sleep", "36000"]
+    resources:
+      requests:
+        cpu: CPU_REQUEST

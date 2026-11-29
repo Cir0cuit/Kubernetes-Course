@@ -1,0 +1,29 @@
+# Module 1.08, lab part A1: emptyDir survives a container crash, the container's own filesystem does not.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scratch-demo
+  labels:
+    lab: storage-basics
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    # On every (re)start: write one line to the container filesystem (/tmp)
+    # and one line to the emptyDir (/cache), then idle.
+    # The trap lets us "crash" the container on purpose with `kill 1`.
+    command:
+    - sh
+    - -c
+    - |
+      trap 'exit 1' TERM
+      echo "boot at $(date +%T)" >> /tmp/boots.txt
+      echo "boot at $(date +%T)" >> /cache/boots.txt
+      while true; do sleep 1; done
+    volumeMounts:
+    - name: cache            # must match a name under spec.volumes
+      mountPath: /cache      # where the volume appears inside this container
+  volumes:
+  - name: cache
+    emptyDir:
+      sizeLimit: 100Mi       # optional; the kubelet evicts the Pod if usage goes above this

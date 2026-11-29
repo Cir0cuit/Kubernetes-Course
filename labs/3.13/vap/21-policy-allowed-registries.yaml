@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: allowed-registries.course.io
+spec:
+  failurePolicy: Fail
+  paramKind:                          # this policy expects a ConfigMap as its parameter
+    apiVersion: v1
+    kind: ConfigMap
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   [""]
+      apiVersions: ["v1"]
+      operations:  ["CREATE", "UPDATE"]
+      resources:   ["pods"]
+  variables:
+  - name: allowed
+    expression: "params.data.registries.split(',')"
+  - name: images
+    expression: >-
+      object.spec.containers.map(c, c.image) +
+      (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+  validations:
+  - expression: "variables.images.all(i, variables.allowed.exists(r, i.startsWith(r)))"
+    messageExpression: >-
+      'images must be fully qualified and come from: ' + params.data.registries +
+      '. Got: ' + variables.images.join(', ')
+    reason: Forbidden

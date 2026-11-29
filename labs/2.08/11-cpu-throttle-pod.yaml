@@ -1,0 +1,21 @@
+# 11-cpu-throttle-pod.yaml - CPU is compressible: going over limits.cpu only slows
+# the container down (throttling). It keeps running; nothing is killed.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-burner
+  labels:
+    lab: sched
+spec:
+  containers:
+  - name: burner
+    image: busybox:1.37
+    # an endless busy loop wants 100% of a core
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do :; done"]
+    resources:
+      requests:
+        cpu: 100m
+        memory: 16Mi
+      limits:
+        cpu: 200m               # cgroup cpu.max = "20000 100000": 20 ms of CPU per 100 ms period
+        memory: 32Mi

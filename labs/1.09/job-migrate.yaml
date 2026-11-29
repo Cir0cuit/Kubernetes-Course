@@ -1,0 +1,25 @@
+# Module 1.09 - a one-off Job that runs a (pretend) database migration once.
+# Apply with: kubectl apply -n workloads -f job-migrate.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+spec:
+  backoffLimit: 3                # retry a failed Pod at most 3 times (default is 6)
+  activeDeadlineSeconds: 120     # hard time limit for the whole Job, retries included
+  ttlSecondsAfterFinished: 600   # delete the Job (and its Pods) 10 minutes after it finishes
+  template:                      # an ordinary Pod template
+    spec:
+      restartPolicy: Never       # Jobs allow only Never or OnFailure (never Always)
+      containers:
+      - name: migrate
+        image: busybox:1.37
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "Starting migration"
+          for i in 1 2 3 4 5; do
+            echo "step $i/5"
+            sleep 2
+          done
+          echo "Migration complete"

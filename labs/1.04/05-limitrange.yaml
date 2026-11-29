@@ -1,0 +1,22 @@
+# Module 1.04 lab — per-container defaults and bounds for shop-prod.
+# Apply with: kubectl apply -f labs/1.04/05-limitrange.yaml
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  namespace: shop-prod
+spec:
+  limits:
+  - type: Container          # other valid types: Pod, PersistentVolumeClaim
+    defaultRequest:          # injected when a container sets no request
+      cpu: 100m
+      memory: 64Mi
+    default:                 # injected when a container sets no limit
+      cpu: 200m
+      memory: 128Mi
+    min:                     # a container may not ask for less than this
+      cpu: 50m
+      memory: 32Mi
+    max:                     # ...or for more than this
+      cpu: 500m
+      memory: 256Mi

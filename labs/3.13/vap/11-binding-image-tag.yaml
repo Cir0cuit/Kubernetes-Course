@@ -1,0 +1,11 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: image-tag-binding.course.io
+spec:
+  policyName: image-tag.course.io     # must match the policy's metadata.name exactly
+  validationActions: [Warn, Audit]    # step 1 of a safe rollout: warn only. The lab changes this to [Deny].
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        admission.course.io/policy: enforced

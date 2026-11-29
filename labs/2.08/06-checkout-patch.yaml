@@ -1,0 +1,19 @@
+# 06-checkout-patch.yaml - strategic-merge patch for Capstone Scenario 1, step 4
+# (corrected version of the source guide's patch).
+# Apply with:  k patch deploy checkout --patch-file 06-checkout-patch.yaml
+# Requires at least 2 schedulable worker nodes.
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0          # never create a 3rd Pod: with one-Pod-per-node and 2 nodes it could not be placed
+      maxUnavailable: 1    # remove one old Pod first, then start its replacement on the freed node
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:   # hard rule: the scheduler must obey it
+          - labelSelector:
+              matchLabels:
+                app: checkout                               # "keep away from other checkout Pods"
+            topologyKey: kubernetes.io/hostname             # "away" = on a different node

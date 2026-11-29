@@ -1,0 +1,111 @@
+# Module 2.14 lab: six Pods, each stuck in a different failure state.
+# Apply with:  k apply -f labs/2.14/01-broken-pods.yaml
+# Every Pod lives in the "triage" namespace so cleanup is one command.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: triage
+---
+# 1. Pending: asks for far more CPU than any node has, so the scheduler cannot place it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pending-pod
+  namespace: triage
+  labels:
+    lab: triage
+spec:
+  containers:
+  - name: app
+    image: nginx:1.30
+    resources:
+      requests:
+        cpu: "64"          # 64 whole CPUs: no lab node has that
+        memory: 64Mi
+---
+# 2. ImagePullBackOff: the tag does not exist in the registry.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: imagepull-pod
+  namespace: triage
+  labels:
+    lab: triage
+spec:
+  containers:
+  - name: app
+    image: nginx:1.30-doesnotexist   # typo-style tag that the registry rejects
+---
+# 3. CrashLoopBackOff: the process starts, prints an error and exits 1, again and again.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crashloop-pod
+  namespace: triage
+  labels:
+    lab: triage
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c"]
+    args:
+    - |
+      echo "starting payment worker"
+      echo "FATAL: environment variable DB_HOST is not set" >&2
+      exit 1
+---
+# 4. CreateContainerConfigError: the container needs a ConfigMap key that does not exist.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: config-pod
+  namespace: triage
+  labels:
+    lab: triage
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo DB_HOST=$DB_HOST; sleep 3600"]
+    env:
+    - name: DB_HOST
+      valueFrom:
+        configMapKeyRef:
+          name: app-config     # this ConfigMap is NOT created by the lab (on purpose)
+          key: db_host
+---
+# 5. OOMKilled: the container tries to hold ~200 MiB in memory under a 32 MiB limit.
+#    `tail` must keep the whole (newline-free) stream in RAM to find the "last line".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom-pod
+  namespace: triage
+  labels:
+    lab: triage
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "head -c 200m /dev/zero | tail"]
+    resources:
+      requests:
+        memory: 16Mi
+      limits:
+        memory: 32Mi       # the kernel OOM killer stops the process when it crosses this
+---
+# 6. Completed: a one-shot task that finishes successfully. Not a failure!
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oneshot-pod
+  namespace: triage
+  labels:
+    lab: triage
+spec:
+  restartPolicy: Never     # with Always (the default) a finished container would be restarted
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo report generated; exit 0"]

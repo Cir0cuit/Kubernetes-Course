@@ -1,0 +1,44 @@
+# 06-vap-deny-cluster-admin-bindings.yaml - a guardrail that stops NEW grants of cluster-admin
+# (module 3.03, practice challenge). Built-in ValidatingAdmissionPolicy, stable since v1.30.
+#
+#   k apply -f labs/3.03/06-vap-deny-cluster-admin-bindings.yaml
+#   k create clusterrolebinding oops --clusterrole=cluster-admin --serviceaccount=finance:audit-bot
+#   # -> denied
+#
+# Rules:
+#   - CREATE of any ClusterRoleBinding/RoleBinding whose roleRef is the ClusterRole cluster-admin -> denied
+#   - UPDATE that changes the subjects of such a binding -> denied
+#   - UPDATE that leaves subjects alone (labels, annotations, API server auto-reconciliation) -> allowed
+# Existing bindings are NOT removed: admission only sees new writes. Clean those up by hand.
+# Break-glass: an admin can delete the ValidatingAdmissionPolicyBinding below, then re-create it.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: deny-cluster-admin-bindings
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["rbac.authorization.k8s.io"]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["clusterrolebindings", "rolebindings"]
+  variables:
+  - name: grantsClusterAdmin
+    expression: "object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'cluster-admin'"
+  - name: subjectsChanged
+    expression: >-
+      request.operation == 'CREATE' ||
+      (has(object.subjects) ? object.subjects : []) != (has(oldObject.subjects) ? oldObject.subjects : [])
+  validations:
+  - expression: "!(variables.grantsClusterAdmin && variables.subjectsChanged)"
+    message: "Granting cluster-admin is blocked by policy. Bind a least-privilege Role instead."
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: deny-cluster-admin-bindings
+spec:
+  policyName: deny-cluster-admin-bindings
+  validationActions: ["Deny"]

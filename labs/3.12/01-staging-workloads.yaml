@@ -1,0 +1,55 @@
+# Lab 3.12 - Solved Lab 9 Part A: the "staging" namespace to audit.
+# Three Pods with different images. One of them (legacy-web) runs a frozen,
+# unpatched image that Trivy reports with CRITICAL OpenSSL vulnerabilities.
+# Apply with:  k apply -f 01-staging-workloads.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: staging
+  labels:
+    app: web
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.30                 # current stable line, patched regularly
+    ports:
+    - containerPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api
+  namespace: staging
+  labels:
+    app: api
+spec:
+  initContainers:                     # the guide's loop only reads spec.containers,
+  - name: wait-a-moment               # so it never scans this image - see step 4
+    image: busybox:1.37
+    command: ["sh", "-c", "sleep 2"]
+  containers:
+  - name: agnhost
+    image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+    args: ["netexec", "--http-port=8080"]
+    ports:
+    - containerPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: legacy-web
+  namespace: staging
+  labels:
+    app: legacy-web
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.25                 # frozen tag (last pushed 2024), never patched again
+    ports:
+    - containerPort: 80

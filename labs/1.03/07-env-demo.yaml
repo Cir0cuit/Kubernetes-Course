@@ -1,0 +1,43 @@
+# Module 1.03 - the common ways to set environment variables without ConfigMaps/Secrets (those are module 1.07).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-demo
+spec:
+  restartPolicy: Never
+  containers:
+  - name: app
+    image: busybox:1.37
+    resources:
+      limits:
+        memory: 64Mi
+    env:
+    - name: APP_MODE                     # 1. literal value
+      value: "demo"
+    - name: GREETING                     # 2. dependent variable: may refer to one defined ABOVE it
+      value: "Hello from $(APP_MODE) mode"
+    - name: POD_NAME                     # 3. Downward API: fields of the Pod object
+      valueFrom:
+        fieldRef:
+          fieldPath: metadata.name
+    - name: POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+    - name: NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName
+    - name: MEMORY_LIMIT                 # 4. Downward API: the container's own resource settings
+      valueFrom:
+        resourceFieldRef:
+          containerName: app
+          resource: limits.memory
+    command: ["sh", "-c"]
+    args:
+    - |
+      echo "$(GREETING)"
+      echo "I am $(POD_NAME) on node $(NODE_NAME) with IP $(POD_IP)"
+      echo "memory limit in bytes: $MEMORY_LIMIT"
+      echo "--- Service variables injected by Kubernetes ---"
+      env | grep '^KUBERNETES_SERVICE' | sort

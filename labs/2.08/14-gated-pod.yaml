@@ -1,0 +1,19 @@
+# 14-gated-pod.yaml - Pod scheduling readiness (schedulingGates, GA since v1.30).
+# While any gate is present the scheduler ignores the Pod (STATUS: SchedulingGated).
+# Gates can only be REMOVED after creation, never added.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gated
+  labels:
+    lab: sched
+spec:
+  schedulingGates:
+  - name: example.com/quota-check     # any name; some controller is expected to remove it
+  containers:
+  - name: web
+    image: nginx:1.30
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi

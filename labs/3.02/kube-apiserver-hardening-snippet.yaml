@@ -1,0 +1,32 @@
+# kube-apiserver-hardening-snippet.yaml - REFERENCE ONLY, not a complete manifest. Do not kubectl apply it.
+#
+# Shows exactly which lines Lab 6 step 1 adds to /etc/kubernetes/manifests/kube-apiserver.yaml
+# on a kubeadm control plane node. Merge them into the existing lists by hand (vim), after
+# backing up the manifest OUTSIDE the manifests directory:
+#   sudo cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-apiserver
+  namespace: kube-system
+spec:
+  containers:
+  - name: kube-apiserver
+    command:
+    - kube-apiserver
+    # ... keep every existing flag ...
+    - --authentication-config=/etc/kubernetes/auth/auth-config.yaml   # ADD (and make sure NO --anonymous-auth line exists)
+    - --authorization-mode=Node,RBAC                                  # kubeadm default - verify, never AlwaysAllow
+    - --enable-admission-plugins=NodeRestriction                      # kubeadm default - verify, append others with commas
+    - --profiling=false                                               # ADD (default is true)
+    volumeMounts:
+    # ... keep every existing mount ...
+    - name: auth-config                     # ADD
+      mountPath: /etc/kubernetes/auth
+      readOnly: true
+  volumes:
+  # ... keep every existing volume ...
+  - name: auth-config                       # ADD
+    hostPath:
+      path: /etc/kubernetes/auth
+      type: DirectoryOrCreate

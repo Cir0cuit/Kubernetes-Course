@@ -1,0 +1,83 @@
+# Module 1.10 lab, part A: a web Deployment with all three probes, plus a Service.
+# Apply with: kubectl apply -f labs/1.10/01-web-probes.yaml -n health
+#
+# The container writes two marker files at start-up:
+#   /usr/share/nginx/html/ready.html  -> checked by the readiness probe
+#   /usr/share/nginx/html/alive.html  -> checked by the startup and liveness probes
+# Deleting a file with `kubectl exec` makes the matching probe fail, so you can watch
+# what Kubernetes does about it. A restarted container gets a fresh filesystem, and the
+# start-up command writes both files again.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      terminationGracePeriodSeconds: 30     # the default, written out so you can see it
+      containers:
+        - name: nginx
+          image: nginx:1.30
+          # Replace the image's start command: write the marker files, then run nginx
+          # in the foreground as PID 1 ("exec") so it receives the stop signal directly
+          # (the nginx image's STOPSIGNAL is SIGQUIT: finish open requests, then exit).
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo ok > /usr/share/nginx/html/ready.html
+              echo ok > /usr/share/nginx/html/alive.html
+              exec nginx -g 'daemon off;'
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 64Mi                   # no CPU limit on purpose (see "CPU limits: yes or no?")
+          startupProbe:                      # gate: liveness and readiness wait until this succeeds once
+            httpGet:
+              path: /alive.html
+              port: http                     # named port from the ports list above
+            periodSeconds: 2
+            failureThreshold: 15             # up to 2 s x 15 = 30 s to start
+          readinessProbe:                    # "may I receive traffic right now?"
+            httpGet:
+              path: /ready.html
+              port: http
+            periodSeconds: 3
+            failureThreshold: 2              # unready after 2 failed checks in a row (~6 s)
+            successThreshold: 1              # ready again after one success
+          livenessProbe:                     # "are you stuck? then restart me"
+            httpGet:
+              path: /alive.html
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3              # restarted after 3 failed checks in a row (~15 s)
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5                   # keep serving while endpoints are removed (sleep action GA since v1.34)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

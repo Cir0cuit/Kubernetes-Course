@@ -1,0 +1,35 @@
+# Module 1.10, practice challenge 3: this Deployment has three bugs. Find and fix them.
+# Apply with: kubectl apply -f labs/1.10/challenge-broken.yaml -n practice
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: shop
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32m
+            limits:
+              memory: 64m
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80

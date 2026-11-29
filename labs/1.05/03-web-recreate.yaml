@@ -1,0 +1,24 @@
+# Module 1.05, lab part G: the Recreate strategy (all old Pods stop before any new Pod starts)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-recreate
+  labels:
+    app: web-recreate
+spec:
+  replicas: 3
+  strategy:
+    type: Recreate          # no rollingUpdate block allowed here
+  selector:
+    matchLabels:
+      app: web-recreate
+  template:
+    metadata:
+      labels:
+        app: web-recreate
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.30
+          ports:
+            - containerPort: 80

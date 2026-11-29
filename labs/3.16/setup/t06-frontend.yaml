@@ -1,0 +1,40 @@
+# Task 6 (ServiceAccount hygiene) - starting state. Module 3.16.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t06
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: default-edit                   # someone gave the namespace's default SA "edit" long ago
+  namespace: t06
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: t06
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: t06
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:                              # no serviceAccountName: uses "default", token auto-mounted
+      containers:
+        - name: web
+          image: nginx:1.30
+          ports:
+            - containerPort: 80

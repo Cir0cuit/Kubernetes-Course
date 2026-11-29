@@ -1,0 +1,48 @@
+# Module 3.10 - httpbin test server for the Istio mTLS lab.
+# Adapted from Istio 1.32.0 samples/httpbin/httpbin.yaml (image pinned exactly as in that release).
+# No namespace here on purpose: apply it with -n foo / -n bar / -n legacy.
+# The ServiceAccount matters: Istio builds the workload's identity from it
+# (spiffe://cluster.local/ns/<namespace>/sa/httpbin).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: httpbin
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  labels:
+    app: httpbin
+    service: httpbin
+spec:
+  ports:
+  - name: http            # Istio uses the port name (or appProtocol) to detect the protocol: http
+    port: 8000            # clients call http://httpbin.<ns>:8000
+    targetPort: 8080      # the container listens on 8080 (PeerAuthentication portLevelMtls uses THIS number)
+  selector:
+    app: httpbin
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbin
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: httpbin
+        version: v1
+    spec:
+      serviceAccountName: httpbin
+      containers:
+      - name: httpbin
+        image: docker.io/mccutchen/go-httpbin:v2.15.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080

@@ -1,0 +1,10 @@
+# 00-gatewayclass.yaml - module 2.11
+# A GatewayClass is cluster-scoped. It names a "kind of gateway" and the controller that implements it.
+# Envoy Gateway watches GatewayClasses whose controllerName is the string below and accepts them.
+# (Envoy Gateway's own quickstart.yaml creates exactly this object; we create it ourselves so you see it.)
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg                     # the name Gateways reference in spec.gatewayClassName
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller   # must match the installed controller exactly

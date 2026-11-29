@@ -1,0 +1,35 @@
+# Task 9 (Capstone Scenario 3) - INSECURE starting state. Module 3.16
+# (identical to labs/3.08/capstone3-setup.yaml).
+# Insecure on purpose: runs as root, writable root filesystem, default SA token mounted, NET_ADMIN added.
+# Namespace "core" starts with NO Pod Security labels, so this Deployment is admitted.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: core
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-api
+  namespace: core
+  labels:
+    app: legacy-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: legacy-api
+  template:
+    metadata:
+      labels:
+        app: legacy-api
+    spec:
+      containers:
+        - name: api
+          image: nginx/nginx-unprivileged:1.30
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsUser: 0
+            capabilities:
+              add: ["NET_ADMIN"]

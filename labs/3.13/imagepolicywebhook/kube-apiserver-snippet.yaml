@@ -1,0 +1,13 @@
+# The three edits to /etc/kubernetes/manifests/kube-apiserver.yaml (fragments, not a full file).
+# 1) spec.containers[0].command: extend the EXISTING flag, do not add a second copy of it
+    - --enable-admission-plugins=NodeRestriction,ImagePolicyWebhook
+    - --admission-control-config-file=/etc/kubernetes/epconfig/admission_config.yaml
+# 2) spec.containers[0].volumeMounts: add
+    - mountPath: /etc/kubernetes/epconfig
+      name: epconfig
+      readOnly: true
+# 3) spec.volumes: add
+  - hostPath:
+      path: /etc/kubernetes/epconfig
+      type: DirectoryOrCreate
+    name: epconfig

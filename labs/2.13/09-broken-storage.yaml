@@ -1,0 +1,72 @@
+# Module 2.13, lab part F: three storage faults in namespace storage-debug. Do not read the comments
+# below the line until you have diagnosed each fault from events.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storage-debug
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reports
+  namespace: storage-debug
+spec:
+  storageClassName: fast-ssd
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 128Mi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared
+  namespace: storage-debug
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 128Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-user
+  namespace: storage-debug
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: shared
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-reader
+  namespace: storage-debug
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: data
+      mountPath: /reports
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: report
+# ---------------------------------------------------------------------------------------------
+# Faults (spoilers):
+#  1. PVC reports asks for class fast-ssd, which does not exist.
+#  2. PVC shared asks for ReadWriteMany; kind's local-path provisioner supports only RWO/RWOP.
+#  3. Pod report-reader uses claimName "report" instead of "reports".

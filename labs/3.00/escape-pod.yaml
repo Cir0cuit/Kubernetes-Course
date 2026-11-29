@@ -1,0 +1,31 @@
+# Module 3.00 lab: the "privileged pod -> node escape" attack path.
+# DANGER: this Pod gives whoever can exec into it root on the node. Use it only on your own lab cluster.
+# Apply with:   k apply -f labs/3.00/escape-pod.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cks-escape
+  # no pod-security.kubernetes.io/* labels yet: on a default cluster everything is allowed
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: escape
+  namespace: cks-escape
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: course-worker   # kind worker name; on kubeadm VMs use worker-1
+  hostPID: true                 # share the node's process namespace: "ps" shows kubelet, containerd, every container
+  containers:
+  - name: escape
+    image: busybox:1.37
+    command: ["sleep", "3600"]
+    securityContext:
+      privileged: true          # all capabilities, all devices, no seccomp/AppArmor confinement
+    volumeMounts:
+    - name: host-root
+      mountPath: /host          # the node's whole filesystem appears here
+  volumes:
+  - name: host-root
+    hostPath:
+      path: /                   # mounting the node's root directory: the single most dangerous volume there is

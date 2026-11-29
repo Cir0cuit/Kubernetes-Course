@@ -1,0 +1,59 @@
+# Module 1.10 lab, part C: one Pod per QoS class, plus a "limits only" surprise.
+# Apply with: kubectl apply -f labs/1.10/04-qos-trio.yaml -n health
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-besteffort
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      # no resources at all -> BestEffort
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-burstable
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        requests:                            # at least one request or limit, but not Guaranteed -> Burstable
+          cpu: 50m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-guaranteed
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        requests:                            # requests == limits for BOTH cpu and memory -> Guaranteed
+          cpu: 100m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-limits-only
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        limits:                              # only limits: the API server copies them into requests -> Guaranteed
+          cpu: 100m
+          memory: 32Mi

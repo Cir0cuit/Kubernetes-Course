@@ -1,0 +1,27 @@
+# Module 3.10 - CiliumNetworkPolicy that requires mutual authentication (Cilium mutual auth is BETA).
+# Same shape as cnp-with-mutual-auth.yaml in the Cilium 1.20.5 examples
+# (examples/kubernetes/servicemesh/), used with mutual-auth-example.yaml from the same folder.
+# Requires Cilium installed with authentication.mutual.spire.enabled=true (SPIRE issues SPIFFE IDs).
+# Mutual auth checks WHO is talking; it does NOT encrypt. Pair it with WireGuard or IPsec.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mutual-auth-echo
+spec:
+  endpointSelector:              # the Pods this policy protects (the server side)
+    matchLabels:
+      app: echo
+  ingress:
+  - fromEndpoints:               # allowed clients
+    - matchLabels:
+        app: pod-worker
+    authentication:
+      mode: "required"           # traffic is allowed only after a SPIFFE mTLS handshake between the two identities
+    toPorts:
+    - ports:
+      - port: "3000"
+        protocol: TCP
+      rules:
+        http:                    # L7 rule: only GET /headers is allowed
+        - method: "GET"
+          path: "/headers"

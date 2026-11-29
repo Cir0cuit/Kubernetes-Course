@@ -1,0 +1,11 @@
+# Keep the build context small and keep secrets out of images.
+# Anything listed here is never sent to the builder, so "COPY . ." cannot pick it up.
+.git
+*.md
+Dockerfile*
+.dockerignore
+*.tar
+*.json
+.env
+*.pem
+*.key

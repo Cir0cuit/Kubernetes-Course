@@ -1,0 +1,14 @@
+# Module 3.14, Lab A step 9: deny all ingress and egress for every Pod of the rogue-app Deployment.
+# Needs a CNI that enforces NetworkPolicy (Calico on the course VMs, kindnet on kind v0.24+).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quarantine-rogue-app
+  namespace: prod
+spec:
+  podSelector:
+    matchLabels:
+      app: rogue-app            # selects every Pod of the compromised Deployment
+  policyTypes:                  # both types listed, no ingress/egress rules -> deny all in both directions
+  - Ingress
+  - Egress

@@ -1,0 +1,22 @@
+# Module 1.05, lab part A: a bare ReplicaSet (for learning only; in real life use a Deployment)
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: hello-rs
+  labels:
+    app: hello
+spec:
+  replicas: 3                 # how many Pods this ReplicaSet keeps alive
+  selector:                   # which Pods it counts as "mine"
+    matchLabels:
+      app: hello
+  template:                   # the cookie cutter for new Pods
+    metadata:
+      labels:
+        app: hello            # MUST match spec.selector, or the API rejects the object
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.30
+          ports:
+            - containerPort: 80

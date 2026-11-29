@@ -1,0 +1,32 @@
+# s09-workload.yaml - module 2.15, scenario 9 ("full disk"): a victim workload.
+# Apply it BEFORE arming the disk scenario so there are Pods on every worker to be evicted.
+#
+#   k apply -f labs/2.15/s09-workload.yaml
+#   k delete -f labs/2.15/s09-workload.yaml     # cleanup
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: disk-victim
+  namespace: default
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: disk-victim
+  template:
+    metadata:
+      labels:
+        app: disk-victim
+    spec:
+      # Spread the 4 replicas over both workers so one node's eviction is visible.
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: disk-victim
+      containers:
+      - name: web
+        image: nginx:1.30
+        # No requests/limits on purpose: BestEffort Pods are the first the kubelet evicts.

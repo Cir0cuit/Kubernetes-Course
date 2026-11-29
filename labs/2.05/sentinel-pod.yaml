@@ -1,0 +1,19 @@
+# sentinel-pod.yaml - the "sentinel" Pod of Solved Lab 1, Part B (module 2.05).
+#
+# Declarative equivalent of:  k run sentinel --image=nginx:1.30 -n default
+# The Pod is a marker: it exists when you take the etcd snapshot, you delete it, and after the
+# restore it must come back. If it does, the restore really used the snapshot data.
+#   k apply -f labs/2.05/sentinel-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sentinel
+  namespace: default
+  labels:
+    run: sentinel            # same label `k run` would add
+spec:
+  containers:
+  - name: sentinel
+    image: nginx:1.30        # source guide used nginx:1.26 (frozen tag, misses 2026 CVE fixes)
+    ports:
+    - containerPort: 80      # documentation only; nothing is exposed

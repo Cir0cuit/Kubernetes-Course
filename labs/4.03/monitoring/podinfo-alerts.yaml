@@ -1,0 +1,48 @@
+# podinfo-alerts.yaml - a recording rule and two alerting rules for podinfo (module 4.03, Part A).
+#
+# PrometheusRule is another CRD from the Prometheus Operator. Prometheus evaluates every rule on a
+# schedule. A recording rule saves the result of a query as a new, cheap-to-read time series; an
+# alerting rule fires when its expression returns any series for longer than "for".
+#
+# Apply: kubectl apply -f labs/4.03/monitoring/podinfo-alerts.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: podinfo
+  namespace: shop
+  labels:
+    release: kps                 # see the note in podinfo-servicemonitor.yaml
+spec:
+  groups:
+  - name: podinfo.rules
+    rules:
+    # Recording rule: requests per second over the last 5 minutes, summed per namespace.
+    # Naming convention: level:metric:operations.
+    - record: namespace:http_requests:rate5m
+      expr: sum by (namespace) (rate(http_requests_total{job="podinfo"}[5m]))
+
+    # Alert 1: fewer than 2 podinfo targets are up. "up" is 1 for every target Prometheus scraped
+    # successfully in its last attempt and 0 when the scrape failed.
+    # (sum ... or vector(0)) makes the expression return 0 instead of "no data" when there are no
+    # targets at all, so the alert also fires after you scale the Deployment to zero.
+    - alert: PodinfoReplicasDown
+      expr: (sum(up{job="podinfo", namespace="shop"}) or vector(0)) < 2
+      for: 1m                    # must stay true for 1 minute before it fires (avoids flapping)
+      labels:
+        severity: warning
+      annotations:
+        summary: "podinfo has fewer than 2 healthy replicas"
+        description: "Only {{ $value }} podinfo targets are up in namespace shop."
+        runbook_url: "https://example.com/runbooks/podinfo-replicas-down"
+
+    # Alert 2: a symptom users would notice: more than 5% of requests fail with 5xx.
+    - alert: PodinfoHighErrorRate
+      expr: |
+        sum(rate(http_requests_total{job="podinfo", status=~"5.."}[5m]))
+          /
+        sum(rate(http_requests_total{job="podinfo"}[5m])) > 0.05
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "podinfo is returning more than 5% errors"

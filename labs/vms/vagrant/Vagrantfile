@@ -1,0 +1,135 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+#
+# Vagrantfile - the three course VMs on VirtualBox: controlplane, worker-1, worker-2.
+#   Ubuntu 24.04 LTS (box bento/ubuntu-24.04), 2 CPUs, 4 GB RAM each, on a private host-only network:
+#     controlplane 192.168.56.10    worker-1 192.168.56.11    worker-2 192.168.56.12
+#
+# Runs on: your computer (Windows, macOS or Linux) with Vagrant 2.4.x and VirtualBox 7.x installed.
+#   cd labs/vms/vagrant
+#   vagrant up                     # creates and provisions all three VMs (first run downloads the box)
+#   vagrant ssh controlplane       # open a shell on a VM (same for worker-1, worker-2)
+#   vagrant halt / vagrant up      # stop / start the VMs
+#   vagrant destroy -f             # delete the VMs
+#
+# Licensing note: Vagrant 2.4.3 and later (including the current 2.4.9) are released under the Business
+# Source License 1.1, not an open-source license. Learning and internal labs are permitted use.
+#
+# What provisioning does (it does NOT install Kubernetes - that is module 2.02, labs/kubeadm/):
+#   - installs a few tools the labs use;
+#   - writes the node's private-network IP to /etc/lab/node-ip, which the course kubeadm scripts read
+#     (see "Why the node IP matters" below);
+#   - copies the course scripts to /home/vagrant/labs/ with Unix line endings;
+#   - writes all three node names into /etc/hosts on every VM;
+#   - creates an SSH key on controlplane and authorizes it on all nodes, so 'ssh worker-1' works.
+# Re-run provisioning at any time (idempotent):  vagrant provision
+#
+# Why the node IP matters: VirtualBox gives every VM a first network card in NAT mode with the SAME
+# address, 10.0.2.15. Kubernetes would register that address for every node and Pod traffic between
+# nodes would fail. The private network (second card, 192.168.56.x) is the one the nodes must use, so
+# the kubeadm scripts pass it to the kubelet (--node-ip) and to 'kubeadm init'
+# (--apiserver-advertise-address), and Calico is told to use the node's Kubernetes InternalIP.
+#
+# Settings via environment variables (optional):  LAB_CPUS=2  LAB_MEMORY_MB=4096
+#   PowerShell:  $env:LAB_MEMORY_MB=3072; vagrant up     bash:  LAB_MEMORY_MB=3072 vagrant up
+
+# Box: Ubuntu 24.04 built by the Chef "bento" project (there is no official "ubuntu/noble64" box in
+# the Vagrant box registry). It is published for VirtualBox on amd64 and arm64 hosts and includes the
+# VirtualBox Guest Additions, which the shared folder below needs.
+BOX = "bento/ubuntu-24.04"
+
+# The three nodes. Names must match what every lab uses; IPs sit inside 192.168.56.0/21, the
+# host-only range VirtualBox allows by default on Linux and macOS hosts.
+NODES = [
+  { name: "controlplane", ip: "192.168.56.10" },
+  { name: "worker-1",     ip: "192.168.56.11" },
+  { name: "worker-2",     ip: "192.168.56.12" },
+].freeze
+
+CPUS      = Integer(ENV.fetch("LAB_CPUS", "2"))        # kubeadm needs 2 CPUs on the control plane
+MEMORY_MB = Integer(ENV.fetch("LAB_MEMORY_MB", "4096"))
+
+# Shell script run inside every VM as root during provisioning.
+# Arguments: $1 = this node's name, $2 = this node's IP, $3 $4 $5 = controlplane, worker-1, worker-2 IPs.
+PROVISION = <<~'SHELL'
+  set -euo pipefail
+  NAME="$1"; MY_IP="$2"; CP_IP="$3"; W1_IP="$4"; W2_IP="$5"
+  export DEBIAN_FRONTEND=noninteractive
+
+  echo ">> [$NAME] installing lab tools"
+  # curl/gpg/ca-certificates: adding apt repos; bash-completion: kubectl completion; vim: editing YAML;
+  # jq: JSON (audit logs); netcat-openbsd: 'nc -zv' port tests; python3: CIDR check in init script.
+  apt-get update -q
+  apt-get install -y -q curl ca-certificates gpg bash-completion vim jq netcat-openbsd python3
+
+  echo ">> [$NAME] recording node IP $MY_IP in /etc/lab/node-ip"
+  install -d -m 0755 /etc/lab
+  echo "$MY_IP" > /etc/lab/node-ip
+
+  echo ">> [$NAME] copying course scripts to /home/vagrant/labs"
+  # /labs is the repository's labs/ folder shared from your computer. We copy instead of running from
+  # there: sed strips Windows CRLF line endings (bash fails on them) and the copy is executable.
+  install -d -o vagrant -g vagrant /home/vagrant/labs /home/vagrant/labs/kubeadm /home/vagrant/labs/scripts
+  for f in /labs/kubeadm/*.sh /labs/kubeadm/join-worker.md; do
+    sed 's/\r$//' "$f" > "/home/vagrant/labs/kubeadm/$(basename "$f")"
+  done
+  for f in /labs/scripts/exam-shell-setup.sh /labs/vms/lab-node-setup.sh; do
+    sed 's/\r$//' "$f" > "/home/vagrant/labs/scripts/$(basename "$f")"
+  done
+  chmod +x /home/vagrant/labs/kubeadm/*.sh /home/vagrant/labs/scripts/*.sh
+  chown -R vagrant:vagrant /home/vagrant/labs
+  install -m 0755 /home/vagrant/labs/scripts/lab-node-setup.sh /usr/local/sbin/lab-node-setup
+
+  echo ">> [$NAME] writing node names to /etc/hosts"
+  lab-node-setup hosts "$CP_IP" "$W1_IP" "$W2_IP"
+
+  echo ">> [$NAME] SSH key from controlplane"
+  # controlplane is provisioned first: it creates the key pair and drops the PUBLIC key into the
+  # shared folder; each node (including controlplane) then authorizes that key.
+  KEY_DIR=/labs/vms/vagrant/.lab-ssh
+  if [ "$NAME" = "controlplane" ]; then
+    mkdir -p "$KEY_DIR"
+    lab-node-setup ssh-key | tail -1 > "$KEY_DIR/controlplane.pub"
+  fi
+  if [ -f "$KEY_DIR/controlplane.pub" ]; then
+    lab-node-setup authorize-key "$(tr -d '\r' < "$KEY_DIR/controlplane.pub")"
+  else
+    echo "NOTE: controlplane's key not found yet - run 'vagrant provision $NAME' after controlplane is up."
+  fi
+  echo ">> [$NAME] done. Next: module 2.02 / labs/kubeadm (sudo bash ~/labs/kubeadm/install-prereqs.sh)"
+SHELL
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX
+
+  # Share the repository's labs/ folder (two levels up from this file) as /labs inside every VM.
+  # The default /vagrant share of this folder is not needed, so it is disabled.
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.synced_folder "../..", "/labs"
+
+  # Disk: Vagrant can only grow a box's main disk, never shrink it, so we keep the box's own
+  # dynamically allocated disk (it only uses host space for data actually written). The course needs
+  # about 20 GB per node; check inside a VM with:  df -h /
+
+  NODES.each do |n|
+    config.vm.define n[:name] do |node|
+      # The hostname becomes the Kubernetes node name - it must be set BEFORE kubeadm init/join.
+      node.vm.hostname = n[:name]
+      # Second network card on a VirtualBox host-only network with a fixed IP.
+      node.vm.network "private_network", ip: n[:ip]
+
+      node.vm.provider "virtualbox" do |vb|
+        vb.name   = "k8s-course-#{n[:name]}"   # name shown in the VirtualBox GUI
+        vb.cpus   = CPUS
+        vb.memory = MEMORY_MB
+        # Linked clones share the box's base disk: faster creation, less disk space.
+        vb.linked_clone = true
+      end
+
+      node.vm.provision "shell",
+        name: "k8s-course-base",
+        inline: PROVISION,
+        args: [n[:name], n[:ip]] + NODES.map { |x| x[:ip] }
+    end
+  end
+end

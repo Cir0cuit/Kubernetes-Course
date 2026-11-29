@@ -1,0 +1,17 @@
+# Module 1.03 - a container that always fails, to watch CrashLoopBackOff and restarts.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crashy
+spec:
+  restartPolicy: Always        # the kubelet restarts it forever, with a growing back-off delay
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c"]      # replaces the image ENTRYPOINT
+    args:                      # replaces the image CMD; one string = one small shell script
+    - |
+      echo "app starting, version 1.0"
+      sleep 10
+      echo "fatal: config file /etc/app/config.yaml not found" >&2
+      exit 3

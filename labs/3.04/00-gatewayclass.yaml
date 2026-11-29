@@ -1,0 +1,10 @@
+# 00-gatewayclass.yaml - module 3.04
+# The GatewayClass "eg" tells Envoy Gateway to build the Gateways that reference it.
+# Same object as labs/2.11/00-gatewayclass.yaml: if you did the 2.11 lab, it already exists and
+# applying this file again changes nothing.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller   # must match the installed controller

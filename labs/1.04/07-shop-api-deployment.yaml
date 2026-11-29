@@ -1,0 +1,21 @@
+# Module 1.04 lab — a Deployment that wants more than the shop-prod quota allows.
+# No resources are set: the LimitRange injects 100m CPU request per container,
+# so 6 replicas would request 600m, but the quota allows 500m in total.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+  namespace: shop-prod
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: shop-api
+  template:
+    metadata:
+      labels:
+        app: shop-api
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30

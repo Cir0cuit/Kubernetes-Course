@@ -1,0 +1,20 @@
+# Module 3.00 lab: a normal-looking web Pod. Pretend its application has a remote code execution (RCE) bug,
+# so "k exec" stands in for "the attacker runs commands inside this container".
+# Apply with:            k apply -f labs/3.00/webapp-pod.yaml
+# Recreate it later with: k replace --force -f labs/3.00/webapp-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: webapp
+  namespace: cks-recon
+  labels:
+    app: webapp
+spec:
+  serviceAccountName: webapp-sa   # the identity whose token the kubelet mounts into the container
+  # automountServiceAccountToken is NOT set here, so the Pod inherits the ServiceAccount's setting
+  # (default: true -> token mounted at /var/run/secrets/kubernetes.io/serviceaccount/token)
+  containers:
+  - name: web
+    image: nginx:1.30             # Debian-based, includes curl (the attacker's favourite tool)
+    ports:
+    - containerPort: 80

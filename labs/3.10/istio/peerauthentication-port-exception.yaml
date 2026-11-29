@@ -1,0 +1,17 @@
+# Module 3.10 - workload-level STRICT with a plaintext port (reference example).
+# portLevelMtls only works together with a selector, and the port number is the CONTAINER port
+# (targetPort 8080), not the Service port (8000). The port must be exposed by a Service.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: httpbin
+  namespace: bar
+spec:
+  selector:
+    matchLabels:
+      app: httpbin
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    8080:
+      mode: DISABLE           # plaintext only on this port (sidecar mode only; not supported in ambient)

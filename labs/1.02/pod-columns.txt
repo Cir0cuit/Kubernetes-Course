@@ -1,0 +1,2 @@
+NAMESPACE           POD             NODE            IMAGE
+metadata.namespace  metadata.name   spec.nodeName   spec.containers[*].image

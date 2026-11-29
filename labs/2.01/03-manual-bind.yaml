@@ -1,0 +1,23 @@
+# Module 2.01 — "manual scheduling": spec.nodeName is set by YOU, so the Pod
+# bypasses kube-scheduler entirely. The kubelet on that node starts it directly.
+# This works even while the scheduler is down (module 2.01, lab step 8).
+# Change the node name to match your cluster:
+#   kind:        course-worker2
+#   kubeadm VMs: worker-2
+apiVersion: v1
+kind: Pod
+metadata:
+  name: manual-bind
+  namespace: default
+  labels:
+    lab: "2.01"
+spec:
+  nodeName: course-worker2     # skip scheduling; no filtering, no scoring, no Binding
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sleep", "3600"]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi

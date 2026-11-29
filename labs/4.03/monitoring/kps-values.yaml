@@ -1,0 +1,82 @@
+# kps-values.yaml - lab-sized values for the kube-prometheus-stack Helm chart (module 4.03, Part A).
+#
+# Install (on your computer, from the repository root):
+#   helm install kps oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+#     --version 94.2.0 -n monitoring --create-namespace -f labs/4.03/monitoring/kps-values.yaml
+#
+# Written for chart 94.2.0 (2026-11-27). Any recent chart version should accept these keys; check
+# the current version with:
+#   helm show chart oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack | grep ^version
+#
+# Goal: a full Prometheus + Alertmanager + Grafana stack that fits next to a 3-node kind cluster on a
+# computer with 16 GB of RAM. Production clusters keep the defaults (or raise them) and add persistent storage.
+
+# Short, predictable object names: kps-prometheus, kps-alertmanager, kps-operator, ...
+# (Without this, names are derived from the release name and the chart name, and are long.)
+fullnameOverride: kps
+
+prometheus:
+  prometheusSpec:
+    # Keep only 6 hours of samples: this is a lab, and less data means less memory and disk.
+    retention: 6h
+    # Scrape every 30 s (the default is also 30 s; written out so you know where to change it).
+    scrapeInterval: 30s
+    # By default the operator only picks up ServiceMonitors/PodMonitors/PrometheusRules that carry
+    # the label release=<helm release name>. Setting these to false makes Prometheus select EVERY
+    # ServiceMonitor, PodMonitor and PrometheusRule in every namespace. That is convenient in a lab;
+    # many production teams keep the label filter so that only reviewed objects are scraped.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 1Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+
+grafana:
+  # The chart creates a random admin password and stores it in the Secret "kps-grafana"
+  # (key admin-password). We do not set a password in a values file: values files end up in Git.
+  adminUser: admin
+  # A lab cluster does not need Grafana to persist dashboards: they come from ConfigMaps.
+  persistence:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+# kube-state-metrics turns Kubernetes objects into metrics (kube_pod_container_resource_requests,
+# kube_deployment_status_replicas, ...). It does NOT export your own labels unless you allow-list
+# them. We allow the "team" label on Pods and Deployments so that Part B can group cost by team
+# (it appears as label_team on the kube_pod_labels and kube_deployment_labels series).
+kube-state-metrics:
+  metricLabelsAllowlist:
+  - pods=[team]
+  - deployments=[team]
+
+# kind runs etcd, the scheduler and the controller-manager as static Pods that listen on 127.0.0.1
+# only, so Prometheus cannot reach their metrics endpoints and their targets would show as DOWN,
+# firing alerts that teach you nothing. Turn those scrapes off for the lab. On a real cluster you
+# keep them and change the components' --bind-address (or listen-metrics-urls for etcd) instead.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+# kube-proxy on kind also binds its metrics port to 127.0.0.1.
+kubeProxy:
+  enabled: false

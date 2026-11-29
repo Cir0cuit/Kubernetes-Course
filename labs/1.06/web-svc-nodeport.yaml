@@ -1,0 +1,17 @@
+# NodePort Service: everything a ClusterIP Service does, PLUS port 30080 opened
+# on every node's IP address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nodeport
+  namespace: svc-lab
+spec:
+  type: NodePort
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 80                  # still gets a ClusterIP and listens on 80 there
+    targetPort: http          # -> containerPort 8080
+    nodePort: 30080           # optional; must be inside 30000-32767 (default range).
+                              # Omit it and Kubernetes picks a free one for you.

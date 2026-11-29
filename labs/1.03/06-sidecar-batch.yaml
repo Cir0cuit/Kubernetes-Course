@@ -1,0 +1,36 @@
+# Module 1.03 - a run-to-completion Pod with a native sidecar.
+# The sidecar never exits on its own, yet the Pod still reaches Completed:
+# once the main container has finished, the kubelet stops the sidecar.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: batch-with-sidecar
+spec:
+  restartPolicy: Never
+  volumes:
+  - name: logs
+    emptyDir: {}
+  initContainers:
+  - name: log-shipper
+    image: busybox:1.37
+    restartPolicy: Always
+    # trap: exit at once on SIGTERM. Without it the shell (PID 1) ignores SIGTERM, and the Pod
+    # would only complete after the 30-second grace period, when the kubelet sends SIGKILL.
+    command: ["sh", "-c", "trap 'exit 0' TERM; touch /var/log/app/app.log; tail -F /var/log/app/app.log & wait"]
+    volumeMounts:
+    - name: logs
+      mountPath: /var/log/app
+  containers:
+  - name: report
+    image: busybox:1.37
+    command: ["sh", "-c"]
+    args:
+    - |
+      for step in extract transform load; do
+        echo "step $step done" >> /var/log/app/app.log
+        sleep 3
+      done
+      echo "report finished"
+    volumeMounts:
+    - name: logs
+      mountPath: /var/log/app

@@ -1,0 +1,43 @@
+# 04-dedicated-toleration-deploy.yaml - "dedicated node" pattern.
+# The node has taint dedicated=gpu:NoSchedule AND label dedicated=gpu.
+# - the toleration lets these Pods ONTO the tainted node (it does not pull them there)
+# - the node affinity keeps them OFF every other node
+# You need both to get "only these Pods, and only on that node".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-job
+  labels:
+    lab: sched
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gpu-job
+  template:
+    metadata:
+      labels:
+        app: gpu-job
+        lab: sched
+    spec:
+      tolerations:
+      - key: dedicated
+        operator: Equal          # key AND value must match the taint
+        value: gpu
+        effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: dedicated
+                operator: In
+                values: ["gpu"]
+      containers:
+      - name: app
+        image: busybox:1.37
+        command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]   # exits fast on SIGTERM
+        resources:
+          requests:
+            cpu: 50m
+            memory: 16Mi

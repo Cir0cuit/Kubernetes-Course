@@ -1,0 +1,18 @@
+# 09-too-big-pod.yaml - requests more CPU than any node can offer.
+# The scheduler compares REQUESTS (not limits, not real usage) with each node's
+# allocatable capacity, so this Pod stays Pending with "Insufficient cpu".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: too-big
+  labels:
+    lab: sched
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]
+    resources:
+      requests:
+        cpu: "64"          # 64 cores - more than a typical computer or lab VM has
+        memory: 64Mi

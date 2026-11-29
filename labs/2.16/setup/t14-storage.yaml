@@ -1,0 +1,42 @@
+# Task 14 starting state: a pre-provisioned local PV on worker-2 and a PVC WITHOUT storageClassName.
+# 01-setup.sh removes the default flag from every StorageClass first, so claim-a is created with no class.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t14
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: t14-pv
+spec:
+  capacity:
+    storage: 100Mi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-wffc        # the StorageClass you create in Task 14
+  volumeMode: Filesystem
+  local:
+    path: /mnt/t14                    # created on worker-2 by 01-setup.sh
+  nodeAffinity:                       # required for 'local' volumes: the data lives on this node only
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - worker-2
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: claim-a
+  namespace: t14
+spec:
+  # no storageClassName on purpose
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 50Mi

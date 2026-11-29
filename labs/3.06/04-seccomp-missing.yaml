@@ -1,0 +1,16 @@
+# 04-seccomp-missing.yaml - module 3.06, lab B, step 4.
+# Deliberately broken: the profile file does not exist on any node.
+# Expected: STATUS CreateContainerError, event "cannot load seccomp profile ...".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: missing-profile
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      securityContext:
+        seccompProfile:
+          type: Localhost
+          localhostProfile: profiles/does-not-exist.json

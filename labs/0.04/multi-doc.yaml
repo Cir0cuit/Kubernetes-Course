@@ -1,0 +1,49 @@
+# multi-doc.yaml -- three Kubernetes objects in ONE file, separated by ---
+# kubectl apply -f multi-doc.yaml creates them in order, top to bottom.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: yaml-lab                 # every other object in this lab lives here
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: yaml-lab
+data:
+  LOG_LEVEL: "info"              # quoted: ConfigMap values must be strings
+  index.html: |                  # literal block scalar: line breaks are kept
+    <h1>Hello from module 0.04</h1>
+    <p>Served by nginx, configured with YAML.</p>
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: yaml-lab
+  labels:
+    app: web
+    tier: frontend
+spec:
+  containers:
+  - name: web
+    image: nginx:1.30            # pinned tag, never :latest
+    ports:
+    - containerPort: 80          # an integer, not a string
+    env:
+    - name: LOG_LEVEL
+      valueFrom:
+        configMapKeyRef:         # read the value from the ConfigMap above
+          name: web-config
+          key: LOG_LEVEL
+    volumeMounts:
+    - name: html
+      mountPath: /usr/share/nginx/html   # nginx serves files from here
+  volumes:
+  - name: html
+    configMap:
+      name: web-config
+      items:
+      - key: index.html          # only mount this one key ...
+        path: index.html         # ... as a file with this name

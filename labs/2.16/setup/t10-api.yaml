@@ -1,0 +1,30 @@
+# Task 10 starting state: a Deployment WITH cpu requests (an HPA on CPU utilization needs them).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: t10
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: nginx:1.30
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m          # utilization % = usage / this request
+              memory: 32Mi

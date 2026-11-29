@@ -1,0 +1,17 @@
+# Module 1.04 lab — two namespaces for the "shop" team.
+# Apply with: kubectl apply -f labs/1.04/01-namespaces.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-dev            # must be a valid DNS label: lowercase, digits, '-', max 63 chars
+  labels:
+    team: shop              # our own labels; Kubernetes also adds kubernetes.io/metadata.name
+    env: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-prod
+  labels:
+    team: shop
+    env: prod

@@ -1,0 +1,28 @@
+# 06-checkout-deploy.yaml - the "checkout" Deployment of Capstone Scenario 1, in its
+# starting state: 2 replicas, NO anti-affinity yet, default RollingUpdate strategy.
+# Both replicas may land on the same node - that is the problem the capstone fixes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  labels:
+    app: checkout
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+      - name: web
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi

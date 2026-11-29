@@ -1,0 +1,24 @@
+# Task 10 (gVisor sandbox) - starting state. Module 3.16.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: untrusted
+  namespace: t10
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: untrusted
+  template:
+    metadata:
+      labels:
+        app: untrusted
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.30

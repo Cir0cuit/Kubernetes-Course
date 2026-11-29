@@ -1,0 +1,15 @@
+# Module 1.04 lab — a Pod that asks for more than the LimitRange allows.
+# Expected result: rejected with "maximum cpu usage per Container is 500m, but limit is 1".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: greedy
+  namespace: shop-prod
+spec:
+  containers:
+  - name: app
+    image: nginx:1.30
+    resources:
+      limits:
+        cpu: "1"             # only a limit: Kubernetes copies it to the request as well
+        memory: 128Mi

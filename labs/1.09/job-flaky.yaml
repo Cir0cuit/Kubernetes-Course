@@ -1,0 +1,15 @@
+# Module 1.09 - a Job whose container always fails, so you can watch the retry
+# back-off and the final "BackoffLimitExceeded" failure.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flaky
+spec:
+  backoffLimit: 2                # 1 first try + 2 retries = 3 Pods, then the Job fails
+  template:
+    spec:
+      restartPolicy: Never       # every failure creates a NEW Pod (easy to count)
+      containers:
+      - name: flaky
+        image: busybox:1.37
+        command: ["sh", "-c", "echo 'cannot reach the payment API'; exit 1"]

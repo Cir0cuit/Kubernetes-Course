@@ -1,0 +1,35 @@
+# flux-podinfo.yaml - the same GitOps intent as argocd-app-podinfo.yaml, written for Flux
+# (module 4.03, comparison and Practice challenge 3). Not used in the main lab.
+#
+# Requires Flux installed in the cluster (flux-system namespace), for example with the Flux CLI:
+#   flux install
+# then: kubectl apply -f labs/4.03/gitops/flux-podinfo.yaml
+#
+# Flux splits the job into two objects: a SOURCE (where to fetch from) and a Kustomization
+# (what to apply from that source, where, and how often).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: podinfo
+  namespace: flux-system
+spec:
+  interval: 1m                   # how often to check the repository for new commits/tags
+  url: https://github.com/stefanprodan/podinfo
+  ref:
+    tag: 6.16.0
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1    # NOT the same API as Kustomize's own kustomization.yaml
+kind: Kustomization
+metadata:
+  name: podinfo
+  namespace: flux-system
+spec:
+  interval: 10m                  # re-apply at least this often, which also corrects drift
+  sourceRef:
+    kind: GitRepository
+    name: podinfo
+  path: ./kustomize
+  prune: true                    # delete objects removed from Git
+  targetNamespace: flux-demo     # Flux does not create it for you: kubectl create namespace flux-demo
+  wait: true                     # report Ready only when the applied objects are healthy
+  timeout: 2m

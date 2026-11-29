@@ -1,0 +1,4 @@
+# Vagrant's per-project state (VM ids, generated SSH keys) - local to your machine.
+.vagrant/
+# Public key exchanged between the lab VMs during provisioning - regenerated on every new controlplane.
+.lab-ssh/

@@ -1,0 +1,74 @@
+# Module 1.04 lab — five bare Pods with different labels, all in shop-dev.
+# Apply with: kubectl apply -f labs/1.04/02-pods.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend-stable
+  namespace: shop-dev        # the manifest pins the namespace, so -n is not needed
+  labels:
+    app: frontend            # what the app is
+    tier: web                # which layer of the architecture
+    track: stable            # stable or canary release
+  annotations:
+    shop.example.com/owner: "web-team@example.com"   # non-identifying info goes in annotations
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.30
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend-canary
+  namespace: shop-dev
+  labels:
+    app: frontend
+    tier: web
+    track: canary
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.30
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api
+  namespace: shop-dev
+  labels:
+    app: api
+    tier: backend
+    track: stable
+spec:
+  containers:
+  - name: api
+    image: nginx:1.30        # stands in for a real API server
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cache
+  namespace: shop-dev
+  labels:
+    app: cache
+    tier: backend            # no "track" label on purpose
+spec:
+  containers:
+  - name: cache
+    image: busybox:1.37
+    command: ["sh", "-c", "sleep 3600"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nightly-report
+  namespace: shop-dev
+  labels:
+    app: report
+    tier: batch
+spec:
+  restartPolicy: Never       # runs once and stops, so its phase becomes Succeeded
+  containers:
+  - name: report
+    image: busybox:1.37
+    command: ["sh", "-c", "echo 'report done'"]

@@ -1,0 +1,85 @@
+# Lab 3 (module 2.12) - declarative equivalent of Step 1.
+# Three nginx Pods in namespace shop, each with a ClusterIP Service on port 80.
+# Apply with: k apply -f labs/2.12/01-shop-workloads.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  namespace: shop
+  labels:
+    role: frontend
+spec:
+  containers:
+    - name: frontend
+      image: nginx:1.30        # Debian-based: includes curl, used as a test client
+      ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api
+  namespace: shop
+  labels:
+    role: api
+spec:
+  containers:
+    - name: api
+      image: nginx:1.30
+      ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db
+  namespace: shop
+  labels:
+    role: db
+spec:
+  containers:
+    - name: db
+      image: nginx:1.30
+      ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: shop
+spec:
+  selector:
+    role: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: shop
+spec:
+  selector:
+    role: api
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: shop
+spec:
+  selector:
+    role: db
+  ports:
+    - port: 80
+      targetPort: 80

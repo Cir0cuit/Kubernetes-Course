@@ -1,0 +1,12 @@
+# Module 1.10 lab, part G: keep at least 2 web Pods running during voluntary disruptions.
+# Apply with: kubectl apply -f labs/1.10/08-pdb.yaml -n health
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web-pdb
+spec:
+  minAvailable: 2                           # or maxUnavailable: 1 (set one of the two, never both)
+  selector:
+    matchLabels:
+      app: web                              # the same labels as the Deployment's Pods
+  unhealthyPodEvictionPolicy: AlwaysAllow   # Running-but-not-Ready Pods may always be evicted

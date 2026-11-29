@@ -1,0 +1,29 @@
+# Module 2.07 lab, step 12: a low-priority Deployment that occupies most of course-worker2's CPU.
+# CPU_REQUEST is a placeholder; the lab replaces it with ~60% of the node's allocatable CPU:
+#   sed "s/CPU_REQUEST/${REQ}/" labs/2.07/05-prio-filler.yaml | k apply -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filler
+  namespace: prio-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: filler
+  template:
+    metadata:
+      labels:
+        app: filler
+    spec:
+      priorityClassName: shop-low
+      terminationGracePeriodSeconds: 5      # low-priority victims should die fast when preempted
+      nodeSelector:
+        kubernetes.io/hostname: course-worker2
+      containers:
+      - name: filler
+        image: busybox:1.37
+        command: ["sleep", "36000"]
+        resources:
+          requests:
+            cpu: CPU_REQUEST

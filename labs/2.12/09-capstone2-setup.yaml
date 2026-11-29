@@ -1,0 +1,94 @@
+# Capstone Scenario 2 (module 2.12) - broken environment.
+# billing-svc selects app=billing-app, but the Pods are labelled app=billing.
+# Test clients:
+#   edge/gateway     (tier=gateway in namespace env=edge)   -> must be ALLOWED at the end
+#   edge/scanner     (tier=scanner in namespace env=edge)   -> must be DENIED
+#   partner/gateway  (tier=gateway in a namespace WITHOUT env=edge) -> must be DENIED
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: billing
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: edge
+  labels:
+    env: edge
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: partner
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+  namespace: billing
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: billing
+  template:
+    metadata:
+      labels:
+        app: billing
+    spec:
+      containers:
+        - name: billing
+          image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+          args: ["netexec", "--http-port=8080"]   # tiny HTTP server; /hostname returns the Pod name
+          ports:
+            - name: http
+              containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-svc
+  namespace: billing
+spec:
+  selector:
+    app: billing-app          # BUG: no Pod carries this label
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gateway
+  namespace: edge
+  labels:
+    tier: gateway
+spec:
+  containers:
+    - name: gateway
+      image: nginx:1.30       # used only as a curl client
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scanner
+  namespace: edge
+  labels:
+    tier: scanner
+spec:
+  containers:
+    - name: scanner
+      image: nginx:1.30
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gateway
+  namespace: partner
+  labels:
+    tier: gateway
+spec:
+  containers:
+    - name: gateway
+      image: nginx:1.30

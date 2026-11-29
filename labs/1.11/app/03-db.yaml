@@ -1,0 +1,117 @@
+# Module 1.11 - the database tier: PostgreSQL 18 as a one-replica StatefulSet.
+#
+# Why a StatefulSet and not a Deployment: the Pod gets a stable name (db-0), a stable DNS name
+# (db-0.db.todo.svc.cluster.local) and its OWN PersistentVolumeClaim (data-db-0) that follows it
+# across restarts. replicas: 1 on purpose - a StatefulSet does NOT turn PostgreSQL into a
+# replicated cluster; more replicas would just be independent, empty databases.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: todo
+  labels:
+    app: todo
+    tier: db
+spec:
+  clusterIP: None                 # headless: DNS name "db" returns the IPs of READY db Pods
+  selector:
+    app: todo
+    tier: db
+  ports:
+  - name: postgres
+    port: 5432
+    targetPort: postgres          # the named container port below
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: todo
+  labels:
+    app: todo
+    tier: db
+spec:
+  serviceName: db                 # the headless Service above; gives db-0 its DNS name
+  replicas: 1
+  selector:
+    matchLabels:                  # immutable after creation; must match the template labels
+      app: todo
+      tier: db
+  template:
+    metadata:
+      labels:
+        app: todo
+        tier: db
+    spec:
+      terminationGracePeriodSeconds: 60   # give PostgreSQL time to shut down cleanly
+      containers:
+      - name: postgres
+        image: postgres:18                # pinned major version; production pins a digest
+        ports:
+        - name: postgres
+          containerPort: 5432
+        env:
+        - name: POSTGRES_DB               # database created at first start (default: "postgres")
+          value: app
+        - name: POSTGRES_PASSWORD         # required by the image; superuser "postgres"
+          valueFrom:
+            secretKeyRef:
+              name: db-credentials
+              key: POSTGRES_PASSWORD
+        - name: AUTHENTICATOR_PASSWORD    # read by the init script (02-db-init.yaml)
+          valueFrom:
+            secretKeyRef:
+              name: db-credentials
+              key: AUTHENTICATOR_PASSWORD
+        resources:
+          requests:                       # what the scheduler reserves on the node
+            cpu: 100m
+            memory: 256Mi
+          limits:                         # above the memory limit the container is OOMKilled
+            cpu: "1"
+            memory: 512Mi
+        # pg_isready only asks "does the server accept connections?" - no password needed.
+        # -h 127.0.0.1 forces a TCP check. During first-start initialization the image runs a
+        # temporary server that listens ONLY on the Unix socket, so a socket check would report
+        # ready too early.
+        startupProbe:                     # up to 30 x 5s = 150s for the first initialization
+          exec:
+            command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "app"]
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 30
+        readinessProbe:                   # not ready -> removed from the "db" DNS answer
+          exec:
+            command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "app"]
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:                    # 6 failures in a row (~1 min) -> restart the container
+          exec:
+            command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "app"]
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        volumeMounts:
+        - name: data                      # the PVC from volumeClaimTemplates
+          mountPath: /var/lib/postgresql  # postgres 18+: mount HERE (data goes to 18/docker inside).
+                                          # 17 and older used /var/lib/postgresql/data instead.
+        - name: init
+          mountPath: /docker-entrypoint-initdb.d
+          readOnly: true
+      volumes:
+      - name: init
+        configMap:
+          name: db-init
+  volumeClaimTemplates:                   # one PVC per Pod: data-db-0
+  - metadata:
+      name: data
+      labels:
+        app: todo
+        tier: db
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      # no storageClassName: the cluster's default class is used ("standard" on kind)
+      resources:
+        requests:
+          storage: 1Gi

@@ -1,0 +1,117 @@
+# Module 1.11 - the frontend's configuration: an nginx server block and a one-page web app.
+# nginx serves index.html and forwards every /api/... request to the "api" Service.
+# A changed ConfigMap reaches the mounted files after a short delay, but nginx only re-reads its
+# config on restart: run "kubectl -n todo rollout restart deployment/frontend" after editing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend
+  namespace: todo
+  labels:
+    app: todo
+    tier: frontend
+data:
+  default.conf: |
+    server {
+        listen       80;
+        server_name  _;
+
+        # Every response names the Pod that served it ($hostname = the Pod name).
+        add_header X-Served-By $hostname always;
+
+        location / {
+            root   /usr/share/nginx/html;
+            index  index.html;
+        }
+
+        # Cheap endpoint for the kubelet's probes; not written to the access log.
+        location = /healthz {
+            access_log   off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+
+        # /api/todos -> http://api:3000/todos (the trailing "/" strips the /api prefix).
+        # nginx resolves "api" ONCE at startup: the Service must exist before nginx starts.
+        location /api/ {
+            proxy_pass            http://api:3000/;
+            proxy_set_header      Host $host;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout    10s;
+        }
+    }
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Todo on Kubernetes</title>
+      <style>
+        body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+        li { margin: .3rem 0; }
+        li.done span { text-decoration: line-through; color: #777; }
+        #msg { color: #b00020; }
+      </style>
+    </head>
+    <body>
+      <h1>Todo on Kubernetes</h1>
+      <form id="add">
+        <input id="task" maxlength="200" placeholder="What needs doing?" required>
+        <button>Add</button>
+      </form>
+      <p id="msg"></p>
+      <ul id="list"></ul>
+      <script>
+        const list = document.getElementById('list');
+        const msg = document.getElementById('msg');
+
+        async function load() {
+          try {
+            const res = await fetch('/api/todos?select=id,task,done&order=id');
+            if (!res.ok) throw new Error('API answered ' + res.status + ' ' + res.statusText);
+            const todos = await res.json();
+            list.replaceChildren(...todos.map(t => {
+              const li = document.createElement('li');
+              if (t.done) li.className = 'done';
+              const box = document.createElement('input');
+              box.type = 'checkbox';
+              box.checked = t.done;
+              box.onchange = () => setDone(t.id, box.checked);
+              const span = document.createElement('span');
+              span.textContent = ' ' + t.task;     // textContent: never interpret user text as HTML
+              li.append(box, span);
+              return li;
+            }));
+            msg.textContent = '';
+          } catch (e) {
+            msg.textContent = 'Cannot load todos: ' + e.message;
+          }
+        }
+
+        async function setDone(id, done) {
+          await fetch('/api/todos?id=eq.' + id, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ done })
+          });
+          load();
+        }
+
+        document.getElementById('add').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const input = document.getElementById('task');
+          const res = await fetch('/api/todos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task: input.value })
+          });
+          if (!res.ok) { msg.textContent = 'Save failed: HTTP ' + res.status; return; }
+          input.value = '';
+          load();
+        };
+
+        load();
+      </script>
+    </body>
+    </html>

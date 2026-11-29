@@ -1,0 +1,93 @@
+# Module 3.00 lab: run the CIS worker-node checks (kube-bench target "node") as a Job.
+# Based on job-node.yaml from github.com/aquasecurity/kube-bench at tag v0.16.0, with the image pinned
+# and --benchmark cis-1.12 passed explicitly (no version mapping for Kubernetes 1.35-1.37 in v0.16.0).
+# It lands on whichever worker the scheduler picks; add a nodeSelector to target a specific node.
+# Apply with:  k apply -f labs/3.00/kube-bench-node.yaml
+# Read with:   k logs job/kube-bench-node
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench-node
+spec:
+  template:
+    spec:
+      hostPID: true                 # needed to read the running kubelet's command line
+      containers:
+      - name: kube-bench
+        image: docker.io/aquasec/kube-bench:v0.16.0
+        command: ["kube-bench", "run", "--targets", "node", "--benchmark", "cis-1.12"]
+        volumeMounts:
+        - name: var-lib-cni
+          mountPath: /var/lib/cni
+          readOnly: true
+        - name: var-lib-etcd
+          mountPath: /var/lib/etcd
+          readOnly: true
+        - name: var-lib-kubelet       # kubelet config.yaml and certificates live here
+          mountPath: /var/lib/kubelet
+          readOnly: true
+        - name: var-lib-kube-scheduler
+          mountPath: /var/lib/kube-scheduler
+          readOnly: true
+        - name: var-lib-kube-controller-manager
+          mountPath: /var/lib/kube-controller-manager
+          readOnly: true
+        - name: etc-systemd           # the kubelet systemd unit and its drop-ins
+          mountPath: /etc/systemd
+          readOnly: true
+        - name: lib-systemd
+          mountPath: /lib/systemd/
+          readOnly: true
+        - name: srv-kubernetes
+          mountPath: /srv/kubernetes/
+          readOnly: true
+        - name: etc-kubernetes        # kubelet.conf kubeconfig and the cluster CA
+          mountPath: /etc/kubernetes
+          readOnly: true
+        - name: usr-bin
+          mountPath: /usr/local/mount-from-host/bin
+          readOnly: true
+        - name: etc-cni-netd
+          mountPath: /etc/cni/net.d/
+          readOnly: true
+        - name: opt-cni-bin
+          mountPath: /opt/cni/bin/
+          readOnly: true
+      restartPolicy: Never
+      volumes:
+      - name: var-lib-cni
+        hostPath:
+          path: /var/lib/cni
+      - name: var-lib-etcd
+        hostPath:
+          path: /var/lib/etcd
+      - name: var-lib-kubelet
+        hostPath:
+          path: /var/lib/kubelet
+      - name: var-lib-kube-scheduler
+        hostPath:
+          path: /var/lib/kube-scheduler
+      - name: var-lib-kube-controller-manager
+        hostPath:
+          path: /var/lib/kube-controller-manager
+      - name: etc-systemd
+        hostPath:
+          path: /etc/systemd
+      - name: lib-systemd
+        hostPath:
+          path: /lib/systemd
+      - name: srv-kubernetes
+        hostPath:
+          path: /srv/kubernetes
+      - name: etc-kubernetes
+        hostPath:
+          path: /etc/kubernetes
+      - name: usr-bin
+        hostPath:
+          path: /usr/bin
+      - name: etc-cni-netd
+        hostPath:
+          path: /etc/cni/net.d/
+      - name: opt-cni-bin
+        hostPath:
+          path: /opt/cni/bin/

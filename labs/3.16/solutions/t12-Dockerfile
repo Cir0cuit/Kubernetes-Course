@@ -1,0 +1,12 @@
+# Task 12 solution: the hardened Dockerfile. Module 3.16.
+# Pinned base (a tag at minimum; a digest is better: ubuntu:24.04@sha256:<digest>)
+FROM ubuntu:24.04
+# No secret in the image: ENV values are stored in the image config and visible with "docker inspect"
+# and "docker history". Pass API_TOKEN at runtime from a Kubernetes Secret instead.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
+COPY app /usr/local/bin/app
+# Numeric UID so Kubernetes runAsNonRoot can verify it without reading /etc/passwd
+USER 10001
+ENTRYPOINT ["/usr/local/bin/app"]

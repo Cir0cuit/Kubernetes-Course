@@ -1,0 +1,13 @@
+# Module 1.08, lab part D1: dynamic provisioning. No PV is created by hand.
+# storageClassName is omitted, so the cluster's default StorageClass is used
+# (on kind: "standard", provisioner rancher.io/local-path, WaitForFirstConsumer).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: notes-data
+spec:
+  accessModes:
+  - ReadWriteOnce            # local-path supports only ReadWriteOnce and ReadWriteOncePod
+  resources:
+    requests:
+      storage: 1Gi           # recorded on the PV, but local-path does NOT enforce a size limit

@@ -1,0 +1,32 @@
+# 03-projected-token-pod.yaml - a Pod that turns OFF the default API token and instead mounts a
+# short-lived token for a different audience (module 3.03).
+#
+#   k apply -f labs/3.03/03-projected-token-pod.yaml
+#   k -n finance exec token-demo -- ls /var/run/secrets/kubernetes.io/serviceaccount   # does not exist
+#   k -n finance exec token-demo -- cat /var/run/secrets/tokens/vault-token            # a JWT
+#
+# A token minted for audience "vault" is rejected by the Kubernetes API server, because the API
+# server only accepts tokens whose "aud" claim contains one of its own --api-audiences.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-demo
+  namespace: finance
+spec:
+  serviceAccountName: audit-bot
+  automountServiceAccountToken: false     # no kube-api-access-* volume is injected
+  containers:
+  - name: app
+    image: nginx:1.30
+    volumeMounts:
+    - name: vault-token
+      mountPath: /var/run/secrets/tokens
+      readOnly: true
+  volumes:
+  - name: vault-token
+    projected:
+      sources:
+      - serviceAccountToken:
+          path: vault-token               # file name inside the mount
+          audience: vault                 # who the token is meant for
+          expirationSeconds: 7200         # 2 hours; minimum is 600; the kubelet rotates it at 80% of TTL

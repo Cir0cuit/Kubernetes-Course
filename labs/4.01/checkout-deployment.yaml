@@ -1,0 +1,36 @@
+# checkout-deployment.yaml - starting state for practice challenge 2 (PDF Capstone Scenario 1), module 4.01.
+#
+# Runs on: controlplane (kubeadm VMs):  k apply -f checkout-deployment.yaml
+# A plain 2-replica Deployment with NO anti-affinity: both replicas may land on the same node.
+# Clean up:  k delete deployment checkout
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: default
+  labels:
+    app: checkout
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout          # the anti-affinity rule in checkout-patch.yaml selects on this label
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30
+          ports:
+            - containerPort: 80
+          readinessProbe:      # makes "Ready" mean "nginx answers", so rollout status is meaningful
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi

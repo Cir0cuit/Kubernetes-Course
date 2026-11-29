@@ -1,0 +1,21 @@
+# Challenge 1 (module 2.14): a crashing Pod. Apply: k apply -f labs/2.14/challenges/c1-api.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api
+  namespace: shop
+spec:
+  containers:
+  - name: api
+    image: busybox:1.37
+    command: ["sh", "-c"]
+    args:
+    - |
+      for i in $(seq 1 30); do echo "loading module $i"; done
+      echo "panic: cannot open /config/app.yaml: no such file or directory"
+      exit 2

@@ -1,0 +1,43 @@
+# 03-node-affinity-deploy.yaml - required + preferred node affinity.
+# Hard rule:  only nodes whose label "workload" is "logging" or "batch".
+# Soft rule:  among those, prefer nodes labelled disktype=ssd (weight 80).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: affinity-demo
+  labels:
+    lab: sched
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: affinity-demo
+  template:
+    metadata:
+      labels:
+        app: affinity-demo
+        lab: sched
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:              # terms are OR-ed
+            - matchExpressions:             # expressions inside one term are AND-ed
+              - key: workload
+                operator: In
+                values: ["logging", "batch"]
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 80                      # 1-100, added to the node's score
+            preference:
+              matchExpressions:
+              - key: disktype
+                operator: In
+                values: ["ssd"]
+      containers:
+      - name: app
+        image: busybox:1.37
+        command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]   # exits fast on SIGTERM
+        resources:
+          requests:
+            cpu: 50m
+            memory: 16Mi

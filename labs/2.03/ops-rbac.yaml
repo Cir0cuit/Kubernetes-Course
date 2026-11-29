@@ -1,0 +1,43 @@
+# ops-rbac.yaml - declarative version of Solved Lab 1, Step 1 (module 2.03).
+#
+# The lab builds these objects imperatively with `k create ...`. This file shows the same four
+# objects as YAML so you can compare, keep them in Git, or rebuild them in one go:
+#   k apply -f labs/2.03/ops-rbac.yaml
+#
+# Result: the ServiceAccount ops/deployer may get, list, create and update Deployments in the
+# namespace "ops" - and nothing else (no delete, no Pods, no other namespace).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ops
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: ops                  # ServiceAccounts are namespaced: this is "ops/deployer"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role                        # Role = namespaced permissions (only valid inside "ops")
+metadata:
+  name: deploy-mgr
+  namespace: ops
+rules:
+- apiGroups: ["apps"]             # Deployments live in the "apps" API group (core group would be "")
+  resources: ["deployments"]      # plural, lower-case: the name used in the API URL
+  verbs: ["get", "list", "create", "update"]   # no "delete", no "patch", no "watch"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding                 # gives the Role's permissions to subjects, inside "ops" only
+metadata:
+  name: deployer-binding
+  namespace: ops
+roleRef:                          # IMMUTABLE after creation: delete and recreate to change it
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role                      # Role or ClusterRole
+  name: deploy-mgr
+subjects:
+- kind: ServiceAccount            # ServiceAccount subjects have no apiGroup
+  name: deployer
+  namespace: ops                  # required in ClusterRoleBindings; in a RoleBinding it would default
+                                  # to the binding's namespace, but always write it

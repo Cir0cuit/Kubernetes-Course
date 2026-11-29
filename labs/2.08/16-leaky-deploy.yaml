@@ -1,0 +1,31 @@
+# 16-leaky-deploy.yaml - Practice challenge 5: a Deployment that keeps restarting.
+# At start-up the app loads about 40 MB into memory, but its memory limit is 32Mi,
+# so the kernel OOM-kills it every time (OOMKilled, exit code 137, CrashLoopBackOff).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leaky
+  labels:
+    lab: sched
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: leaky
+  template:
+    metadata:
+      labels:
+        app: leaky
+        lab: sched
+    spec:
+      containers:
+      - name: app
+        image: busybox:1.37
+        # "yes | head -c 40000000" produces 40 MB of text that the shell keeps in variable $a
+        command: ["sh", "-c", "a=$(yes | head -c 40000000); echo loaded ${#a} bytes; trap 'exit 0' TERM; sleep 3600 & wait"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            memory: 32Mi

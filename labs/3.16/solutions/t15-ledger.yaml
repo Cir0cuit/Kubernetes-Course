@@ -1,0 +1,30 @@
+# Task 15 part B solution: ledger with an immutable root filesystem. Module 3.16.
+#   k apply -f labs/3.16/solutions/t15-ledger.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger
+  namespace: t15
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger
+  template:
+    metadata:
+      labels:
+        app: ledger
+    spec:
+      containers:
+        - name: ledger
+          image: busybox:1.37
+          command: ["sh", "-c", "mkdir -p /data; while true; do date >> /data/ledger.log; sleep 5; done"]
+          securityContext:
+            readOnlyRootFilesystem: true   # nothing in the image can be changed at runtime
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /data             # the one place the app may write
+      volumes:
+        - name: data
+          emptyDir: {}

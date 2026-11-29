@@ -1,0 +1,56 @@
+# challenge-broken.yaml - module 2.11, practice challenge 4.
+# Prerequisites: Envoy Gateway, the GatewayClass eg (labs/2.11/00-gatewayclass.yaml) and the
+# shared Gateway from Part F:  kubectl apply -f labs/2.11/08-shared-gw.yaml
+# Goal: http://team-b.example.com/ must reach team-b's web Service through shared-gw.
+# Nothing works yet. Find and fix every problem without changing the Gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-b
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: team-b
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+      - name: web
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["serve-hostname", "--port=8080"]
+        ports:
+        - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: team-b
+spec:
+  selector: {app: web}
+  ports:
+  - port: 80
+    targetPort: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: team-b-route
+  namespace: team-b
+spec:
+  parentRefs:
+  - name: shared-gw
+    sectionName: web
+  hostnames:
+  - "team-b.example.org"
+  rules:
+  - backendRefs:
+    - name: web
+      port: 8080

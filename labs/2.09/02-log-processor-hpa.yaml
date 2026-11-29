@@ -1,0 +1,45 @@
+# 02-log-processor-hpa.yaml - declarative HPA for Solved Lab 2 (module 2.09), autoscaling/v2.
+#
+# Same target as the guide's imperative command (2-6 replicas at 65% average CPU utilization),
+# plus a "behavior" block that makes scaling visible in a lab within a few minutes:
+#   - scale up immediately, by at most 100% or 2 Pods per 30 s (whichever is larger),
+#   - scale down only after 60 s of lower recommendations (default is 300 s), at most 2 Pods per 30 s.
+#
+# Start your own from:  k autoscale deploy log-processor --cpu=65% --min=2 --max=6 $do > hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: log-processor
+  namespace: default
+spec:
+  scaleTargetRef:                 # the object whose "scale" subresource the HPA changes
+    apiVersion: apps/v1
+    kind: Deployment
+    name: log-processor
+  minReplicas: 2                  # never fewer than 2 Pods
+  maxReplicas: 6                  # never more than 6 Pods, whatever the metric says
+  metrics:
+  - type: Resource                # per-Pod CPU/memory from the Metrics API (metrics-server)
+    resource:
+      name: cpu
+      target:
+        type: Utilization         # percentage of the Pod's summed CPU REQUESTS
+        averageUtilization: 65    # keep the average across all Pods near 65%
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0     # react at once (this is also the default)
+      selectPolicy: Max                 # if several policies apply, use the one allowing the biggest change
+      policies:
+      - type: Percent
+        value: 100                      # at most double the replica count ...
+        periodSeconds: 30               # ... per 30-second window
+      - type: Pods
+        value: 2                        # or add at most 2 Pods per 30 seconds
+        periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 60    # use the highest recommendation of the last 60 s (default 300)
+      selectPolicy: Max
+      policies:
+      - type: Pods
+        value: 2                        # remove at most 2 Pods ...
+        periodSeconds: 30               # ... per 30-second window

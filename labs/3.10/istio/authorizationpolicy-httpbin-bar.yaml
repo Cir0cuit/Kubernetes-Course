@@ -1,0 +1,18 @@
+# Module 3.10 - practice challenge 3: identity-based authorization on top of mTLS.
+# Only the "curl" ServiceAccount of namespace "foo" may call httpbin in "bar".
+# "principals" is the peer's mTLS identity (SPIFFE ID without the spiffe:// prefix),
+# so this field only works when the request arrived over Istio mTLS.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: httpbin-allow-foo-curl
+  namespace: bar
+spec:
+  selector:
+    matchLabels:
+      app: httpbin
+  action: ALLOW               # once any ALLOW policy selects a workload, everything not allowed is denied (403)
+  rules:
+  - from:
+    - source:
+        principals: ["cluster.local/ns/foo/sa/curl"]

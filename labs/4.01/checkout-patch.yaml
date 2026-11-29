@@ -1,0 +1,26 @@
+# checkout-patch.yaml - practice challenge 2 (PDF Capstone Scenario 1, step 4), corrected. Module 4.01.
+#
+# Runs on: controlplane:  k patch deploy checkout --patch-file checkout-patch.yaml
+# Needs at least 2 SCHEDULABLE worker nodes (the control-plane node is tainted NoSchedule).
+#
+# Updated from the source guide: the guide patches only the anti-affinity. With 2 replicas the default
+# RollingUpdate settings are maxSurge=1 / maxUnavailable=0, so the rollout first creates a THIRD Pod,
+# which required anti-affinity cannot place on two workers that already run a checkout Pod. The
+# rollout stalls until progressDeadlineSeconds (600 s) and fails. maxSurge: 0 + maxUnavailable: 1
+# removes one old Pod before creating a new one, so every new Pod finds a free node.
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0              # never more than 'replicas' Pods during the rollout
+      maxUnavailable: 1        # remove one old Pod first (capacity briefly drops to 1 replica)
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          # "required" = hard rule: never schedule a checkout Pod onto a node that already runs one
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: checkout
+              topologyKey: kubernetes.io/hostname   # "same place" = same value of this node label = same node

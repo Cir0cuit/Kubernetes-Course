@@ -1,0 +1,28 @@
+# podinfo-servicemonitor.yaml - tell the Prometheus Operator to scrape podinfo (module 4.03, Part A).
+#
+# A ServiceMonitor is a custom resource (CRD installed by kube-prometheus-stack). The operator turns
+# it into Prometheus scrape configuration: "find Services with these labels in these namespaces and
+# scrape the endpoints behind the port named X every N seconds".
+#
+# Apply: kubectl apply -f labs/4.03/monitoring/podinfo-servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: podinfo
+  namespace: shop
+  labels:
+    # Not needed with our kps-values.yaml (we told Prometheus to select every ServiceMonitor).
+    # With the chart DEFAULTS, Prometheus only selects ServiceMonitors labeled release=<release>,
+    # so keep this label: it makes the file work either way.
+    release: kps
+spec:
+  selector:
+    matchLabels:
+      app: podinfo               # matches the Service's labels (not the Pods' labels)
+  namespaceSelector:
+    matchNames:
+    - shop
+  endpoints:
+  - port: http-metrics           # the Service PORT NAME, not a number
+    path: /metrics
+    interval: 15s

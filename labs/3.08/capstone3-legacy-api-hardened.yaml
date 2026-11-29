@@ -1,0 +1,55 @@
+# capstone3-legacy-api-hardened.yaml - reference solution for Capstone 3 (module 3.08).
+#
+# This is what legacy-api should look like AFTER you edited the exported live object.
+# In the exam you start from `k get deploy legacy-api -n core -o yaml`, not from this file:
+# the selector, template labels, container name and image below are the ones from
+# capstone3-setup.yaml and must match the live object (spec.selector is immutable).
+#
+#   k replace -f labs/3.08/capstone3-legacy-api-hardened.yaml
+#   k label ns core pod-security.kubernetes.io/enforce=restricted --overwrite
+#   k rollout status deploy/legacy-api -n core
+#
+# Updated from the source guide: the guide typed a brand-new Deployment from scratch and applied it
+# over the live object ("export" in its comment, but nothing was exported). That can fail on an
+# immutable selector, can leave the old root container in place when container names differ, and
+# swaps the application for another image. Here we keep identity fields and only harden.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-api
+  namespace: core
+  labels:
+    app: legacy-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: legacy-api                      # unchanged (immutable)
+  template:
+    metadata:
+      labels:
+        app: legacy-api                    # unchanged (must match the selector)
+    spec:
+      automountServiceAccountToken: false  # zero API token exposure: no token volume in the Pod
+      securityContext:                     # Pod level
+        runAsNonRoot: true
+        runAsUser: 10001                   # any non-zero UID; restricted forbids runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api                        # unchanged
+          image: nginx/nginx-unprivileged:1.30   # unchanged: harden the app, do not replace it
+          ports:
+            - containerPort: 8080
+          securityContext:                 # container level (the old runAsUser: 0 is REMOVED -
+            allowPrivilegeEscalation: false   # a container-level value would override the Pod level)
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]                # and the old add: ["NET_ADMIN"] is deleted
+          volumeMounts:
+            - name: tmp-vol
+              mountPath: /tmp              # the only writable path: nginx pid file + temp dirs
+      volumes:
+        - name: tmp-vol
+          emptyDir: {}

@@ -1,0 +1,33 @@
+# kubeadm-clusterconfig-hardening.yaml - REFERENCE (module 3.02, "Make it survive kubeadm upgrade").
+#
+# kubeadm regenerates /etc/kubernetes/manifests/kube-apiserver.yaml from the ClusterConfiguration
+# stored in the kube-system/kubeadm-config ConfigMap during 'kubeadm upgrade'. Hand edits that are
+# not also recorded there are lost. Merge these keys into that ConfigMap:
+#   k -n kube-system edit configmap kubeadm-config      (data.ClusterConfiguration)
+# For a NEW cluster, pass a file like this to 'kubeadm init --config'.
+#
+# kubeadm.k8s.io/v1beta4: extraArgs is a LIST of name/value pairs (v1beta3 used a map).
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+apiServer:
+  extraArgs:
+  - name: authentication-config
+    value: /etc/kubernetes/auth/auth-config.yaml
+  - name: profiling
+    value: "false"
+  # authorization-mode Node,RBAC and enable-admission-plugins NodeRestriction are kubeadm
+  # defaults; list them here only if you change them (e.g. to add more admission plugins).
+  extraVolumes:
+  - name: auth-config
+    hostPath: /etc/kubernetes/auth
+    mountPath: /etc/kubernetes/auth
+    readOnly: true
+    pathType: DirectoryOrCreate
+controllerManager:
+  extraArgs:
+  - name: profiling
+    value: "false"
+scheduler:
+  extraArgs:
+  - name: profiling
+    value: "false"

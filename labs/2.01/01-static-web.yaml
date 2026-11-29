@@ -1,0 +1,33 @@
+# Module 2.01 — a static Pod.
+# This file is NOT applied with kubectl. You copy it into the kubelet's staticPodPath
+# (/etc/kubernetes/manifests on kubeadm and kind nodes) on ONE node, and that node's
+# kubelet runs it directly. The API server only sees a read-only "mirror Pod" named
+# static-web-<node-name>.
+#
+# On kind (on your computer):
+#   docker exec -i course-worker tee /etc/kubernetes/manifests/static-web.yaml < labs/2.01/01-static-web.yaml
+# On kubeadm VMs (on worker-1):
+#   sudo cp 01-static-web.yaml /etc/kubernetes/manifests/static-web.yaml
+#
+# Rules for static Pods (v1.37): they may NOT reference Secrets, ConfigMaps or
+# ServiceAccount tokens and cannot be managed by controllers. Keep them self-contained.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: static-web            # the mirror Pod becomes static-web-<node-name>
+  namespace: default
+  labels:
+    app: static-web
+    lab: "2.01"
+spec:
+  containers:
+  - name: web
+    image: nginx:1.30         # pinned tag, Debian-based (includes curl)
+    ports:
+    - containerPort: 80
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi
+      limits:
+        memory: 64Mi

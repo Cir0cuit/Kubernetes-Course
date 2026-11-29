@@ -1,0 +1,43 @@
+# Module 1.06 — Practice challenge 2 (★★). This file contains TWO deliberate bugs.
+# Apply it, then find and fix them WITHOUT changing the Deployment.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: challenge
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: challenge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+        tier: backend
+    spec:
+      containers:
+      - name: api
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["netexec", "--http-port=8080"]
+        ports:
+        - name: http
+          containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: challenge
+spec:
+  selector:
+    app: api-server
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80

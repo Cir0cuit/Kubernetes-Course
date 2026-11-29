@@ -1,0 +1,35 @@
+# Three broken custom resources (module 2.06, Hands-on lab Part C).
+# Apply them one at a time to see each kind of rejection.
+---
+# 1) Schema violation: retentionDays is above the maximum of 90 and target is not in the enum.
+apiVersion: ops.example.com/v1
+kind: BackupSchedule
+metadata:
+  name: bad-schema
+  namespace: crd-lab
+spec:
+  schedule: "0 3 * * *"
+  target: database
+  retentionDays: 400
+---
+# 2) CEL rule violation: etcd backups must be kept for at least 7 days.
+apiVersion: ops.example.com/v1
+kind: BackupSchedule
+metadata:
+  name: bad-cel
+  namespace: crd-lab
+spec:
+  schedule: "0 3 * * *"
+  target: etcd
+  retentionDays: 3
+---
+# 3) Unknown field: "retention" is not in the schema (typo for retentionDays).
+apiVersion: ops.example.com/v1
+kind: BackupSchedule
+metadata:
+  name: bad-field
+  namespace: crd-lab
+spec:
+  schedule: "0 3 * * *"
+  target: pvc
+  retention: 10

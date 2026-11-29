@@ -1,0 +1,35 @@
+# Module 1.08, lab part A2: two containers share one emptyDir.
+# "content" writes index.html every 5 seconds, "web" (nginx) serves it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-web
+  labels:
+    lab: storage-basics
+spec:
+  containers:
+  - name: content
+    image: busybox:1.37
+    command:
+    - sh
+    - -c
+    - |
+      trap 'exit 0' TERM
+      while true; do
+        echo "<h1>Generated at $(date +%T) by the content container</h1>" > /out/index.html
+        sleep 5
+      done
+    volumeMounts:
+    - name: html
+      mountPath: /out                     # writer sees the volume here
+  - name: web
+    image: nginx:1.30
+    ports:
+    - containerPort: 80
+    volumeMounts:
+    - name: html
+      mountPath: /usr/share/nginx/html    # nginx serves files from here
+      readOnly: true                      # the web server only needs to read
+  volumes:
+  - name: html
+    emptyDir: {}                          # {} = default medium (node disk), no size limit

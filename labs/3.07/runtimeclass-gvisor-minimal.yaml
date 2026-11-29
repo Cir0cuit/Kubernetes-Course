@@ -1,0 +1,7 @@
+# Module 3.07 - the RuntimeClass exactly as the source guide's Solved Lab 7 defines it.
+# Works only if EVERY node that may run the Pod has a containerd handler named "runsc".
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor          # what Pods put in spec.runtimeClassName (cluster-scoped, no namespace)
+handler: runsc          # the containerd runtime table name: ...containerd.runtimes.runsc

@@ -1,0 +1,18 @@
+# 03-seccomp-localhost.yaml - module 3.06, lab B, step 3.
+# Prerequisite: profiles/deny-mkdir.json copied to /var/lib/kubelet/seccomp/profiles/ on EVERY
+# node that can run this Pod (kind: course-worker and course-worker2; VMs: worker-1 and worker-2).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-mkdir
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      securityContext:                       # container level this time
+        seccompProfile:
+          type: Localhost
+          # RELATIVE to the kubelet seccomp root /var/lib/kubelet/seccomp
+          # -> /var/lib/kubelet/seccomp/profiles/deny-mkdir.json
+          localhostProfile: profiles/deny-mkdir.json

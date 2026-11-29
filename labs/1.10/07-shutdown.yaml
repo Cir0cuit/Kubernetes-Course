@@ -1,0 +1,26 @@
+# Module 1.10 lab, part F: two Pods that differ only in how they react to SIGTERM.
+# Apply with: kubectl apply -f labs/1.10/07-shutdown.yaml -n health
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deaf
+spec:
+  terminationGracePeriodSeconds: 20
+  containers:
+    - name: app
+      image: busybox:1.37
+      # sh runs as PID 1 and installs no SIGTERM handler, so the signal is ignored.
+      # The kubelet waits the full grace period (20 s), then sends SIGKILL.
+      command: ["sh", "-c", "echo running; while true; do sleep 1; done"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: polite
+spec:
+  terminationGracePeriodSeconds: 20
+  containers:
+    - name: app
+      image: busybox:1.37
+      # `trap` installs a SIGTERM handler: clean up, then exit 0.
+      command: ["sh", "-c", "trap 'echo got SIGTERM, cleaning up; sleep 2; echo bye; exit 0' TERM; echo running; while true; do sleep 1; done"]

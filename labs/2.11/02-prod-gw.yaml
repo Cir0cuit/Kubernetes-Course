@@ -1,0 +1,16 @@
+# 02-prod-gw.yaml - module 2.11
+# The "existing Gateway prod-gw" that Solved Lab 3 (source guide p.11 and p.13) assumes.
+# It lives in namespace shop, so an HTTPRoute in shop can attach with just "parentRefs: - name: prod-gw".
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: prod-gw
+  namespace: shop
+spec:
+  gatewayClassName: eg           # from 00-gatewayclass.yaml
+  listeners:
+  - name: http                   # listener names are what an HTTPRoute sectionName refers to
+    protocol: HTTP
+    port: 80
+    # No hostname: this listener accepts any Host header; the HTTPRoute narrows it to shop.example.com.
+    # allowedRoutes is omitted, so it defaults to namespaces.from: Same (only Routes in namespace shop).

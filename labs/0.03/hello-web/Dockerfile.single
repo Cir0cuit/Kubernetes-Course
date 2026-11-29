@@ -1,0 +1,18 @@
+# Single-stage build: simple, but the final image contains the whole Go toolchain.
+FROM golang:1.27-alpine3.24
+
+# All following commands run in /src (created if missing).
+WORKDIR /src
+
+# Copy the module file first, then the source code.
+COPY go.mod ./
+COPY main.go ./
+
+# Compile a static binary to /usr/local/bin/hello-web.
+RUN CGO_ENABLED=0 go build -o /usr/local/bin/hello-web .
+
+# Documentation only: the app listens on 8080. It does not publish the port.
+EXPOSE 8080
+
+# The process the container runs (exec form: no shell in between).
+CMD ["hello-web"]

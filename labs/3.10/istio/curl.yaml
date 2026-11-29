@@ -1,0 +1,31 @@
+# Module 3.10 - curl test client for the Istio mTLS lab.
+# Adapted from Istio 1.32.0 samples/curl/curl.yaml (image pinned exactly as in that release;
+# the optional TLS secret volume of the original sample is removed because this lab does not use it).
+# No namespace here on purpose: apply it with -n foo / -n bar / -n legacy.
+# Its identity in the mesh will be spiffe://cluster.local/ns/<namespace>/sa/curl.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: curl
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: curl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: curl
+  template:
+    metadata:
+      labels:
+        app: curl
+    spec:
+      terminationGracePeriodSeconds: 0
+      serviceAccountName: curl
+      containers:
+      - name: curl                     # the lab runs: kubectl exec ... -c curl -- curl ...
+        image: docker.io/curlimages/curl:8.16.0
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sleep", "infinity"]   # keep the Pod running; we exec into it

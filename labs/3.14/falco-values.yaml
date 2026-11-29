@@ -1,0 +1,20 @@
+# Module 3.14: Helm values for the falcosecurity/falco chart with the Lab A rule.
+#   helm repo add falcosecurity https://falcosecurity.github.io/charts && helm repo update
+#   helm upgrade --install falco falcosecurity/falco -n falco --create-namespace -f labs/3.14/falco-values.yaml
+# The chart mounts customRules into /etc/falco/rules.d, loaded after the default rules.
+driver:
+  kind: modern_ebpf          # valid explicit values: modern_ebpf, kmod (chart default: auto)
+
+falco:
+  rule_matching: all         # chart default is "first": the default rule "Read sensitive file untrusted"
+                             # would then shadow the custom rule below (tested on Falco 0.45.2 / chart 9.2.2)
+
+customRules:
+  shadow-rule.yaml: |-
+    - rule: Container Read Shadow File
+      desc: Detect any container process attempting to read /etc/shadow
+      condition: >
+        open_read and container and fd.name = /etc/shadow
+      output: >
+        ALERT_SHADOW,%evt.time,%user.uid,%container.id,%container.name,%k8s.ns.name,%k8s.pod.name,%proc.name,%fd.name
+      priority: CRITICAL

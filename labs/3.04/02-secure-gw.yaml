@@ -1,0 +1,30 @@
+# 02-secure-gw.yaml - module 3.04
+# One Gateway, two "doors":
+#   http  :80  - plain HTTP; only used to send a redirect to HTTPS (see 04-http-redirect.yaml)
+#   https :443 - terminates TLS for secure.example.com with the certificate in Secret secure-web-tls
+# The Secret must be of type kubernetes.io/tls and live in the Gateway's namespace (secure-web).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: secure-gw
+  namespace: secure-web
+spec:
+  gatewayClassName: eg
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: "secure.example.com"
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: "secure.example.com" # matched against SNI and the Host header
+    tls:
+      mode: Terminate            # decrypt here; the backend receives plain HTTP
+      certificateRefs:
+      - kind: Secret             # kind/group default to Secret / "" - written out for clarity
+        group: ""
+        name: secure-web-tls     # a Secret in another namespace would need a ReferenceGrant
+    allowedRoutes:
+      namespaces:
+        from: Same               # the default, written out: only Routes from secure-web may attach

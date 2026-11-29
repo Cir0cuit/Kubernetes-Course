@@ -1,0 +1,27 @@
+# Module 2.01 — a plain Pod used to watch the scheduler at work (and to see what
+# happens when the scheduler is missing). spec.nodeName is deliberately EMPTY, so
+# kube-scheduler must pick a node and write a Binding.
+#   kubectl apply -f labs/2.01/02-sched-probe.yaml
+#   kubectl get pod sched-probe -o wide
+#   kubectl get events --field-selector involvedObject.name=sched-probe
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sched-probe
+  namespace: default
+  labels:
+    lab: "2.01"
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37        # busybox has no curl; we only sleep here
+    command: ["sh", "-c", "echo scheduled on $NODE_NAME; sleep 3600"]
+    env:
+    - name: NODE_NAME
+      valueFrom:
+        fieldRef:
+          fieldPath: spec.nodeName   # filled in only after the Pod is bound to a node
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi

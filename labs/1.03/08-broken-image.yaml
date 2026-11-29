@@ -1,0 +1,9 @@
+# Module 1.03 - debugging exercise: this Pod never starts. Find out why and fix it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken-image
+spec:
+  containers:
+  - name: web
+    image: ngnix:1.30

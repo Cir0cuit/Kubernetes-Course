@@ -1,0 +1,24 @@
+# 03-shop-canary-route.yaml - module 2.11
+# Solved Lab 3, Step 4 of the source guide (p.13), unchanged except for the comments.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop-canary
+  namespace: shop
+spec:
+  parentRefs:
+  - name: prod-gw                # namespace omitted = the Route's own namespace (shop)
+  hostnames:
+  - "shop.example.com"           # only requests with Host: shop.example.com match this Route
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix         # /catalog, /catalog/, /catalog/items ... but not /catalogue
+        value: /catalog
+    backendRefs:
+    - name: catalog-v1           # a Service (kind defaults to Service, group to the core group "")
+      port: 80                   # the Service port, not the container port
+      weight: 80                 # weights are proportional: 80 / (80+20) = 80 %
+    - name: catalog-v2
+      port: 80
+      weight: 20                 # 20 / (80+20) = 20 %

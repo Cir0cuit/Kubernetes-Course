@@ -1,0 +1,14 @@
+# Solved Lab 9 Part C (module 3.13): AdmissionConfiguration for ImagePolicyWebhook, fail-closed.
+# Copy to /etc/kubernetes/epconfig/admission_config.yaml on controlplane.
+apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+  - name: ImagePolicyWebhook
+    configuration:
+      imagePolicy:
+        # path as seen INSIDE the kube-apiserver container (so it must be mounted)
+        kubeConfigFile: /etc/kubernetes/epconfig/webhook_kubeconfig.yaml
+        allowTTL: 50        # seconds to cache an "allowed" answer (1-1800; 0 = default 300)
+        denyTTL: 50         # seconds to cache a "denied" answer (1-1800; 0 = default 30)
+        retryBackoff: 500   # milliseconds between retries (0 = default 500)
+        defaultAllow: false # backend unreachable or erroring -> DENY the Pod (fail closed)

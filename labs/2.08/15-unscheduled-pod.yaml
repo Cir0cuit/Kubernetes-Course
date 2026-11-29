@@ -1,0 +1,17 @@
+# 15-unscheduled-pod.yaml - a Pod for the "scheduler is down" drill.
+# Create it while kube-scheduler is stopped: it stays Pending with NO node and NO
+# events. Then bind it by hand with 15-binding.json.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orphan
+  labels:
+    lab: sched
+spec:
+  containers:
+  - name: web
+    image: nginx:1.30
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi

@@ -1,0 +1,19 @@
+[Unit]
+# Human-readable name shown by systemctl status
+Description=Course heartbeat demo service
+# Start after basic networking is up
+After=network.target
+
+[Service]
+# Run as the unprivileged user from step 6, not as root
+User=ops
+# The program to run (must be an absolute path)
+ExecStart=/usr/local/bin/heartbeat.sh
+# Restart automatically if it crashes or is killed; not after a clean stop
+Restart=on-failure
+# Wait 3 seconds before restarting
+RestartSec=3
+
+[Install]
+# "enable" hooks the service into the normal multi-user boot
+WantedBy=multi-user.target

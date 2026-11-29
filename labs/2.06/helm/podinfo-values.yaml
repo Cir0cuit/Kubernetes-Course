@@ -1,0 +1,15 @@
+# Values file for the podinfo chart (module 2.06, Hands-on lab Part A).
+# Only the keys you want to change belong here; everything else keeps the chart default.
+# See all defaults with: helm show values podinfo/podinfo --version 6.16.0
+replicaCount: 2            # top-level key -> .Values.replicaCount in the chart templates
+
+ui:
+  message: "Hello from a values file"   # becomes the PODINFO_UI_MESSAGE env var in the Deployment
+  color: "#17694f"                      # quoted: an unquoted # starts a YAML comment
+
+resources:                 # requests/limits for the podinfo container
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 64Mi

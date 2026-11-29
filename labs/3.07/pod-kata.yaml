@@ -1,0 +1,13 @@
+# Module 3.07 - optional Kata Containers test Pod. Needs kata-deploy installed and a node
+# with hardware virtualization (/dev/kvm). Use a RuntimeClass name that `k get runtimeclass` lists.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kata-test
+  namespace: sandbox-lab
+spec:
+  runtimeClassName: kata-qemu
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]

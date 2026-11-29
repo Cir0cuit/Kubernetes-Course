@@ -1,0 +1,40 @@
+# 04-pay-svc-guide-original.yaml - the source guide's Lab 8 step 4 Pod, as printed (image name updated).
+# KEPT ONLY TO SHOW THE FAILURE. Use pay-svc.yaml for the working version.
+#
+#   k apply -f labs/3.08/04-pay-svc-guide-original.yaml
+#   k get pod pay-svc-guide -n payments            # Error / CrashLoopBackOff
+#   k logs pay-svc-guide -n payments | tail -2
+#     nginx: [emerg] mkdir() "/tmp/proxy_temp" failed (30: Read-only file system)
+#
+# It passes admission (it IS restricted-compliant) but cannot run: nginx-unprivileged writes to /tmp,
+# and /tmp is part of the read-only root filesystem here. Admission checks fields, not behaviour.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pay-svc-guide
+  namespace: payments
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: nginx/nginx-unprivileged:1.30
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      volumeMounts:
+        - name: cache
+          mountPath: /var/cache/nginx   # used by the OFFICIAL nginx image, not by this one
+        - name: run
+          mountPath: /var/run           # same - this image keeps its pid file in /tmp
+  volumes:
+    - name: cache
+      emptyDir: {}
+    - name: run
+      emptyDir: {}

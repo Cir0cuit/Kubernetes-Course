@@ -1,0 +1,11 @@
+# Base Service (module 2.06, Hands-on lab Part B).
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web          # Kustomize adds the `labels` pairs here too when includeSelectors: true
+  ports:
+  - port: 80
+    targetPort: 80

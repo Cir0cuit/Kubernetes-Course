@@ -1,0 +1,23 @@
+# Module 2.10 (optional lab B) — a small kind cluster WITHOUT kind's default CNI (kindnetd),
+# so you can watch what a cluster looks like with no Pod network and then install Calico yourself.
+#
+# Shape: 1 control-plane + 1 worker, cluster name "cni-lab" (kubectl context "kind-cni-lab").
+# It runs next to the "course" cluster; delete it when you are done:
+#   kind delete cluster --name cni-lab
+#
+# The kind maintainers call disableDefaultCNI a "power user" feature: kind does not support
+# third-party CNIs. It is fine for learning; do not build anything you depend on this way.
+#
+# Create (on your computer, from the repository root):
+#   kind create cluster --config labs/2.10/kind-no-cni.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cni-lab
+networking:
+  disableDefaultCNI: true            # do not install kindnetd
+  podSubnet: 192.168.0.0/16          # matches the default IP pool in Calico's custom-resources.yaml
+nodes:
+- role: control-plane
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+- role: worker
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

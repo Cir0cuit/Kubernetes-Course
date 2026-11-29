@@ -1,0 +1,19 @@
+# A valid custom resource (module 2.06, Hands-on lab Part C).
+apiVersion: ops.example.com/v1     # <group>/<version> from the CRD
+kind: BackupSchedule               # spec.names.kind from the CRD
+metadata:
+  name: nightly-etcd
+  namespace: crd-lab
+spec:
+  schedule: "0 2 * * *"            # quoted: * has a special meaning in YAML
+  target: etcd
+  retentionDays: 30
+---
+apiVersion: ops.example.com/v1
+kind: BackupSchedule
+metadata:
+  name: hourly-pvc
+  namespace: crd-lab
+spec:
+  schedule: "0 * * * *"
+  target: pvc                      # retentionDays omitted: the schema default (14) is filled in

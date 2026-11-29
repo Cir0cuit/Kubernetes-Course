@@ -1,0 +1,57 @@
+# 05-noexecute-pods.yaml - three Pods pinned to the same node so you can watch
+# what a NoExecute taint does to Pods that are ALREADY running.
+#   stay-forever : tolerates maintenance=true:NoExecute with no time limit
+#   stay-60s     : tolerates it for 60 seconds, then is evicted
+#   evict-now    : no toleration -> evicted immediately
+# They are pinned with nodeSelector on the hostname label (not nodeName), so the
+# scheduler still runs and normal checks still apply.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stay-forever
+  labels:
+    lab: sched
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: course-worker2    # on kubeadm VMs: worker-2
+  tolerations:
+  - key: maintenance
+    operator: Exists                          # any value of "maintenance"
+    effect: NoExecute                         # no tolerationSeconds = forever
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]   # exits fast on SIGTERM
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stay-60s
+  labels:
+    lab: sched
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: course-worker2
+  tolerations:
+  - key: maintenance
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: 60                     # evicted 60 s after the taint appears
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]   # exits fast on SIGTERM
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: evict-now
+  labels:
+    lab: sched
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: course-worker2
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"]   # exits fast on SIGTERM

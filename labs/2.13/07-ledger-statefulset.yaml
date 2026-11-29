@@ -1,0 +1,49 @@
+# Module 2.13, lab part D: one PVC per Pod from volumeClaimTemplates.
+# Uses the default StorageClass (kind: "standard", local-path, WaitForFirstConsumer).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger
+  labels:
+    app: ledger
+spec:
+  clusterIP: None                       # headless: stable DNS names ledger-0.ledger, ...
+  selector:
+    app: ledger
+  ports:
+  - name: dummy
+    port: 80
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ledger
+spec:
+  serviceName: ledger
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ledger                       # also copied as a label onto every PVC from the template
+  template:
+    metadata:
+      labels:
+        app: ledger
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+      - name: app
+        image: busybox:1.37
+        # every start appends one line, so you can see which Pod incarnations used this volume
+        command: ["sh", "-c", "echo \"$(date +%T) $(hostname) started\" >> /data/journal.txt; trap 'exit 0' TERM; while true; do sleep 1; done"]
+        volumeMounts:
+        - name: data                    # = volumeClaimTemplates[].metadata.name
+          mountPath: /data
+  volumeClaimTemplates:
+  - metadata:
+      name: data                        # PVCs: data-ledger-0, data-ledger-1, data-ledger-2
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 256Mi                # no storageClassName: the default class is used

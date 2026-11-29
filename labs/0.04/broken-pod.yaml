@@ -1,0 +1,21 @@
+# broken-pod.yaml -- this file has 5 bugs on purpose. Do NOT fix them all at once:
+# follow the lab in module 0.04 and let the tools find them one by one.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  labels:
+    app: web
+     tier: frontend
+spec:
+  containers:
+  - name: web
+    image: nginx:1.30
+    imagePullPolice: IfNotPresent
+    ports:
+    - containerPort: "80"
+    env:
+    - name: ENABLE_CACHE
+      value: yes
+	- name: LOG_LEVEL
+      value: debug

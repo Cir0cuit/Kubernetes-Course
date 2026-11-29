@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Hardened multi-stage build for api-server (module 3.11, source guide Solved Lab 9 Part B, corrected).
+
+# ---------- Stage 1: build a statically linked binary ----------
+# A currently supported Go release (Go supports the two newest minor versions; check https://go.dev/doc/devel/release).
+# --platform=$BUILDPLATFORM runs the compiler natively; Go cross-compiles to the target below.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine3.24 AS builder
+# Filled in automatically by BuildKit / Buildah from --platform (default: the build host's platform).
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+# Copy only the dependency manifests first, so this layer stays cached until dependencies change.
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+# CGO_ENABLED=0 -> no libc dependency, so the binary runs on "static" distroless or scratch.
+# -trimpath removes local file paths; -ldflags="-s -w" strips the symbol table and DWARF debug info.
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /out/api-server .
+
+# ---------- Stage 2: minimal, non-root runtime (no shell, no package manager) ----------
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=builder /out/api-server /api-server
+# Numeric UID:GID so Kubernetes runAsNonRoot can verify it (65532 = "nonroot" in distroless).
+USER 65532:65532
+EXPOSE 8080
+# Exec form: the binary is PID 1 and receives SIGTERM directly (there is no shell to run a shell form).
+ENTRYPOINT ["/api-server"]

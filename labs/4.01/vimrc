@@ -1,0 +1,7 @@
+" vimrc - YAML-friendly vim settings for the exam (module 4.01). Copy to ~/.vimrc on a practice machine.
+" In the exam, the one-line form is faster: inside vim type   :set ts=2 sw=2 et ai nu
+set tabstop=2      " a tab is shown 2 columns wide
+set shiftwidth=2   " >> and << (and visual-mode > <) shift by 2 spaces = one YAML level
+set expandtab      " the Tab key inserts spaces; YAML forbids tab characters for indentation
+set autoindent     " a new line keeps the previous line's indentation
+set number         " line numbers, so 'error on line 14' is quick to find

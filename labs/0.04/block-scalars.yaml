@@ -1,0 +1,28 @@
+# block-scalars.yaml -- the four ways to write a multi-line string.
+# Compare each value with the JSON that yq or kubectl prints for it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: block-demo
+data:
+  # | (literal): keep every line break. One final newline is kept ("clip").
+  literal: |
+    server {
+      listen 8080;
+    }
+  # > (folded): single line breaks become spaces. One final newline is kept.
+  folded: >
+    This long sentence is
+    folded into a single
+    line of text.
+  # |- (literal, "strip"): keep line breaks, but remove the final newline.
+  literal_strip: |-
+    line one
+    line two
+  # |+ (literal, "keep"): keep line breaks AND every trailing blank line.
+  literal_keep: |+
+    line one
+
+  # plain multi-line scalar: no indicator, lines are folded with spaces, no final newline.
+  plain: this is
+    one plain string

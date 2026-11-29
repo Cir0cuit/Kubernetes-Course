@@ -1,0 +1,30 @@
+# audit-policy.yaml - Solved Lab 10 Part A policy (module 3.15), corrected per the course errata.
+#
+# Task: log Secrets at Metadata, ConfigMap and Pod MUTATIONS in namespace prod at RequestResponse,
+#       and every other request at Metadata.
+#
+# Install on controlplane:
+#   sudo mkdir -p /etc/kubernetes/audit /var/log/kubernetes/audit
+#   sudo cp audit-policy.yaml /etc/kubernetes/audit/policy.yaml
+apiVersion: audit.k8s.io/v1        # the only audit policy version; required
+kind: Policy
+omitStages:
+- "RequestReceived"                # no event when a request arrives; one event when it completes
+rules:                             # checked top to bottom - the FIRST matching rule decides the level
+# 1. Secrets anywhere, any verb: who/what/when only. Never the request or response body,
+#    so Secret values never land in the log. Must stay ABOVE the prod rule.
+- level: Metadata
+  resources:
+  - group: ""                      # "" = core API group (v1)
+    resources: ["secrets"]
+# 2. Writes to Pods and ConfigMaps in prod: full request and response bodies.
+#    'verbs' is the course correction: without it, get/list/watch would match too
+#    and every read would dump whole objects into the log.
+- level: RequestResponse
+  namespaces: ["prod"]
+  verbs: ["create", "update", "patch", "delete", "deletecollection"]
+  resources:
+  - group: ""
+    resources: ["pods", "configmaps"]   # "pods" does not match subresources (pods/status, pods/exec ...)
+# 3. Catch-all: everything else at Metadata.
+- level: Metadata

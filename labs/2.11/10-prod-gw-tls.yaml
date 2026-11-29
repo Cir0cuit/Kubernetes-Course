@@ -1,0 +1,24 @@
+# 10-prod-gw-tls.yaml - module 2.11
+# prod-gw with a second listener that terminates TLS for shop.example.com.
+# The Secret shop-tls (type kubernetes.io/tls) must exist in namespace shop (the Gateway's namespace).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: prod-gw
+  namespace: shop
+spec:
+  gatewayClassName: eg
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: "shop.example.com" # HTTPS listeners usually set a hostname (used for SNI matching)
+    tls:
+      mode: Terminate            # the Gateway decrypts; backends receive plain HTTP
+      certificateRefs:
+      - kind: Secret             # kind and group default to Secret and "" - written out for clarity
+        group: ""
+        name: shop-tls           # a Secret in ANOTHER namespace would need a ReferenceGrant

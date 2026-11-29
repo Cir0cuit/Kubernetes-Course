@@ -1,0 +1,8 @@
+# Module 1.11 - capstone project: the "todo" app.
+# Step 1: one namespace holds every object of the app, so you can list, debug and delete it as a unit.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: todo
+  labels:
+    app: todo                     # the same "app" label is on every object of the project

@@ -1,0 +1,43 @@
+# pay-svc.yaml - Solved Lab 8, step 4 (module 3.08), corrected.
+#
+# A Pod that passes the "restricted" Pod Security Standard AND actually starts.
+# Apply into the "payments" namespace after labelling it enforce=restricted:
+#   k apply -f labs/3.08/pay-svc.yaml
+#
+# Updated from the source guide:
+#   - image: nginxinc/nginx-unprivileged:1.26 -> nginx/nginx-unprivileged:1.30
+#     (the image moved to the nginx/ namespace; 1.26 is frozen and misses 2026 CVE fixes)
+#   - the guide mounted emptyDirs only at /var/cache/nginx and /var/run. This image writes its
+#     pid file (/tmp/nginx.pid) and all its temp dirs (/tmp/proxy_temp, /tmp/client_temp, ...)
+#     under /tmp, so with readOnlyRootFilesystem: true the guide's Pod crashes with
+#     mkdir() "/tmp/proxy_temp" failed (30: Read-only file system). /tmp must be writable.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pay-svc
+  namespace: payments
+  labels:
+    app: pay-svc
+spec:
+  securityContext:                 # Pod level: applies to every container in the Pod
+    runAsNonRoot: true             # kubelet refuses to start a container whose user is UID 0
+    runAsUser: 10001               # run as UID 10001 (not the image's UID 101) - any non-zero UID works
+    seccompProfile:
+      type: RuntimeDefault         # restricted requires RuntimeDefault or Localhost (unset is NOT allowed)
+  containers:
+    - name: app
+      image: nginx/nginx-unprivileged:1.30
+      ports:
+        - containerPort: 8080      # nginx-unprivileged listens on 8080, not 80
+      securityContext:             # container level: these three are required by "restricted"
+        allowPrivilegeEscalation: false   # sets no_new_privs: setuid binaries cannot gain privileges
+        readOnlyRootFilesystem: true      # not required by restricted, but the lab asks for it
+        capabilities:
+          drop:
+            - ALL                  # restricted: must drop ALL; may add back only NET_BIND_SERVICE
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp          # the ONLY place this image writes: pid file + temp dirs
+  volumes:
+    - name: tmp
+      emptyDir: {}                 # emptyDir is an allowed volume type under restricted

@@ -1,0 +1,26 @@
+# kind-ha.yaml - a throw-away HIGHLY AVAILABLE kind cluster: 3 control-plane nodes + 1 worker.
+# Used in module 2.02 ("How kind does the same thing") to look at a stacked-etcd HA control plane.
+#
+# Runs on: your computer.
+#   kind create cluster --config labs/2.02/kind-ha.yaml        # creates cluster "ha", context "kind-ha"
+#   kind delete cluster --name ha                               # remove it when done
+#
+# Needs about 6-8 GB of free memory for Docker (4 node containers + a load-balancer container).
+# kind runs 'kubeadm init' on the first control-plane node and 'kubeadm join --control-plane' on the
+# other two, each with a generated config file at /kind/kubeadm.conf inside the node container.
+# Because there are several API servers, kind also starts an extra container,
+# ha-external-load-balancer, that spreads API traffic across them (kind v0.33.0 uses an Envoy image for it).
+#
+# The node image is pinned by digest, as the kind v0.33.0 release notes require.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ha
+nodes:
+- role: control-plane
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+- role: control-plane
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+- role: control-plane
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+- role: worker
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

@@ -1,0 +1,42 @@
+# Module 1.04 — practice challenge ★★★ (broken on purpose).
+# This file contains TWO problems that stop the catalog Deployment from running.
+# Do not change the ResourceQuota; fix the rest.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-a
+  labels:
+    team: a
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-a-quota
+  namespace: team-a
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "2"
+    limits.memory: 2Gi
+    pods: "5"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: team-a
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+      tier: api
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+      - name: catalog
+        image: nginx:1.30

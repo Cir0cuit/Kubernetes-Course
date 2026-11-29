@@ -1,0 +1,23 @@
+# Lab 3, Step 5: allow every Pod in shop to send DNS queries to CoreDNS only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: shop
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:           # ONE list item with two selectors = AND
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns        # CoreDNS Pods keep the historical kube-dns label
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP                # large answers and retries fall back to TCP
+          port: 53

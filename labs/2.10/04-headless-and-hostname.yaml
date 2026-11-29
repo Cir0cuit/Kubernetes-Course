@@ -1,0 +1,58 @@
+# Module 2.10 — headless Services and per-Pod DNS names.
+#
+#   web-headless : headless Service for the existing "web" Pods (one A record per ready Pod)
+#   db           : headless Service for the Pod "db-alpha" below
+#   db-alpha     : a Pod with spec.hostname + spec.subdomain, so it gets the stable name
+#                  alpha.db.net-lab.svc.cluster.local (this is what a StatefulSet does for you)
+#
+#   k apply -f labs/2.10/04-headless-and-hostname.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-headless
+  namespace: net-lab
+spec:
+  clusterIP: None                    # headless: no virtual IP, no kube-proxy rules, DNS returns Pod IPs
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 8080                       # for headless Services the port is only used for SRV records
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db                           # must equal the Pod's spec.subdomain
+  namespace: net-lab
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db-alpha
+  namespace: net-lab
+  labels:
+    app: db                          # selected by the headless Service "db"
+spec:
+  hostname: alpha                    # the Pod's hostname (default would be its name, db-alpha)
+  subdomain: db                      # name of a headless Service in the same namespace
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: db
+    image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+    args: ["netexec", "--http-port=8080"]   # keep the default UDP server: /healthz needs it
+    ports:
+    - containerPort: 8080
+    readinessProbe:                  # the DNS record only appears once the Pod is Ready
+      httpGet:
+        path: /healthz
+        port: 8080
+      periodSeconds: 3

@@ -1,0 +1,57 @@
+# Module 1.07 lab: one Deployment that consumes configuration in every common way.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        # 1) envFrom: every key of the ConfigMap becomes an environment variable.
+        envFrom:
+        - configMapRef:
+            name: app-settings        # APP_COLOR, APP_MODE
+        - configMapRef:
+            name: app-env             # LOG_LEVEL, MAX_CONNECTIONS, FEATURE_BETA
+        # 2) env + valueFrom: pick single keys and choose the variable name.
+        env:
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: db-credentials
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-credentials
+              key: password
+        volumeMounts:
+        # 3) ConfigMap as files: each key becomes a file in mountPath.
+        - name: content
+          mountPath: /usr/share/nginx/html   # hides the image's own files in this directory
+          readOnly: true
+        # 4) Secret as files (kept in tmpfs, i.e. RAM, on the node).
+        - name: db-creds
+          mountPath: /etc/db-creds
+          readOnly: true
+      volumes:
+      - name: content
+        configMap:
+          name: web-content
+      - name: db-creds
+        secret:
+          secretName: db-credentials   # note: "secretName" for Secrets, "name" for ConfigMaps
+          defaultMode: 0400            # octal in YAML; owner read-only (default is 0644)

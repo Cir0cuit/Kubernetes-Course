@@ -1,0 +1,19 @@
+# 02-runasnonroot-check.yaml - runAsNonRoot is enforced by the KUBELET at container start.
+#
+#   k apply -f labs/3.08/02-runasnonroot-check.yaml
+#   k get pod root-check                 # CreateContainerConfigError
+#   k describe pod root-check | grep -i runAsNonRoot
+#     Error: container has runAsNonRoot and image will run as root ...
+#
+# nginx:1.30 starts as root (its master process needs root), so the kubelet refuses to start it.
+# Admission does not catch this: the API server never looks inside the image.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: root-check
+spec:
+  securityContext:
+    runAsNonRoot: true         # "refuse to start any container whose effective UID would be 0"
+  containers:
+    - name: web
+      image: nginx:1.30        # USER is root in this image

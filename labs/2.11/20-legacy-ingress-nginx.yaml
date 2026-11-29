@@ -1,0 +1,36 @@
+# 20-legacy-ingress-nginx.yaml - module 2.11
+# A typical Ingress written for the RETIRED community ingress-nginx controller.
+# Used only as input for ingress2gateway in the migration step. You do not need to apply it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+  namespace: shop
+  annotations:
+    # Controller-specific annotation: ingress2gateway does NOT copy annotations as such.
+    # Check its behaviour by hand (here: a Gateway API HTTP->HTTPS redirect route).
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx        # the ingress-nginx provider of ingress2gateway selects class "nginx" by default
+  tls:
+  - hosts:
+    - shop.example.com
+    secretName: shop-tls
+  rules:
+  - host: shop.example.com
+    http:
+      paths:
+      - path: /catalog
+        pathType: Prefix
+        backend:
+          service:
+            name: catalog-v1
+            port:
+              number: 80
+      - path: /healthz
+        pathType: Exact
+        backend:
+          service:
+            name: catalog-v1
+            port:
+              number: 80

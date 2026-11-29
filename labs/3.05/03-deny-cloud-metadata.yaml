@@ -1,0 +1,33 @@
+# Module 3.05: block Pods in one namespace from reaching the cloud instance metadata service (IMDS),
+# while allowing all other egress. This is the PRODUCTION version for a cloud cluster.
+# The kind lab uses a copy in which 169.254.169.254 is replaced by the IP of a fake IMDS container.
+#
+# Limits (read the module): a NetworkPolicy is namespaced (one per namespace), it does not protect
+# hostNetwork Pods, and it only works if your CNI enforces NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-cloud-metadata
+  namespace: tenant-a
+spec:
+  podSelector: {}                  # every Pod in the namespace
+  policyTypes:
+    - Egress                       # this policy only isolates egress; ingress is untouched
+  egress:
+    # Rule 1: any IPv4 destination EXCEPT the metadata endpoint
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32 # AWS, Azure, GCP and most other clouds use this address
+    # Rule 2: every Pod in every namespace. ipBlock should be used for cluster-EXTERNAL IPs only;
+    # whether Pod IPs match an ipBlock is implementation-defined, so allow in-cluster traffic explicitly.
+    # Since DNS goes to CoreDNS Pods, this also keeps DNS working.
+    - to:
+        - namespaceSelector: {}
+    # Dual-stack clusters on AWS: also block the IPv6 IMDS endpoint by adding a rule like
+    # - to:
+    #     - ipBlock:
+    #         cidr: ::/0
+    #         except:
+    #           - fd00:ec2::254/128

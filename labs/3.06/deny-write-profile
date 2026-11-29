@@ -1,0 +1,20 @@
+#include <tunables/global>
+
+# deny-write-profile - AppArmor profile for module 3.06 (source guide Solved Lab 7, step 1).
+# Install on a node:
+#   sudo cp deny-write-profile /etc/apparmor.d/deny-write-profile
+#   sudo apparmor_parser -q /etc/apparmor.d/deny-write-profile     # first load
+#   sudo apparmor_parser -r /etc/apparmor.d/deny-write-profile     # reload after an edit
+#   sudo aa-status | grep deny-write-profile
+# Pods reference it by the NAME after the "profile" keyword (deny-write-profile),
+# not by the file name or path.
+
+profile deny-write-profile flags=(attach_disconnected) {
+  #include <abstractions/base>
+
+  # Allow every file operation by default ...
+  file,
+
+  # ... then deny writes anywhere on the filesystem. Deny rules always win over allow rules.
+  deny /** w,
+}

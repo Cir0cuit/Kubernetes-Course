@@ -1,0 +1,77 @@
+# Module 3.01 — run kube-bench v0.16.0 as a Job on the CONTROL-PLANE node.
+# Based on upstream job-master.yaml (aquasecurity/kube-bench v0.16.0), with these changes:
+#   1. image pinned to v0.16.0 (upstream job-master.yaml uses :latest)
+#   2. --benchmark cis-1.12 passed explicitly (v0.16.0 has no mapping for Kubernetes 1.35+)
+#   3. targets master,etcd,controlplane (upstream: master only)
+#   4. nodeSelector + toleration instead of upstream's node affinity (same effect on kubeadm)
+#   5. runs in its own namespace labelled for the privileged Pod Security level
+# Usage:
+#   k apply -f labs/3.01/kube-bench-master-job.yaml
+#   k -n kube-bench wait --for=condition=complete job/kube-bench-master --timeout=180s
+#   k -n kube-bench logs job/kube-bench-master
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-bench
+  labels:
+    # hostPID + hostPath volumes are only admitted at the "privileged" level.
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench-master
+  namespace: kube-bench
+spec:
+  backoffLimit: 0                     # a failed audit run should not be retried silently
+  ttlSecondsAfterFinished: 3600       # garbage-collect the Job one hour after it finishes
+  template:
+    metadata:
+      labels:
+        app: kube-bench-master
+    spec:
+      hostPID: true                   # kube-bench reads the host's process list (ps -ef) to see real flags
+      restartPolicy: Never
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""   # land on the control-plane node
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane  # ... which is tainted NoSchedule
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: kube-bench
+          image: docker.io/aquasec/kube-bench:v0.16.0
+          command: ["kube-bench", "run", "--targets", "master,etcd,controlplane", "--benchmark", "cis-1.12"]
+          volumeMounts:                 # every host path is mounted READ-ONLY: the scanner only looks
+            - { name: var-lib-cni, mountPath: /var/lib/cni, readOnly: true }
+            - { name: var-lib-etcd, mountPath: /var/lib/etcd, readOnly: true }
+            - { name: var-lib-kubelet, mountPath: /var/lib/kubelet, readOnly: true }
+            - { name: var-lib-kube-scheduler, mountPath: /var/lib/kube-scheduler, readOnly: true }
+            - { name: var-lib-kube-controller-manager, mountPath: /var/lib/kube-controller-manager, readOnly: true }
+            - { name: etc-systemd, mountPath: /etc/systemd, readOnly: true }
+            - { name: lib-systemd, mountPath: /lib/systemd/, readOnly: true }
+            - { name: srv-kubernetes, mountPath: /srv/kubernetes/, readOnly: true }
+            - { name: etc-kubernetes, mountPath: /etc/kubernetes, readOnly: true }
+            # host /usr/bin holds kubelet/kubectl; kube-bench uses them only to auto-detect the version
+            - { name: usr-bin, mountPath: /usr/local/mount-from-host/bin, readOnly: true }
+            - { name: etc-cni-netd, mountPath: /etc/cni/net.d/, readOnly: true }
+            - { name: opt-cni-bin, mountPath: /opt/cni/bin/, readOnly: true }
+            # host user/group databases, so ownership checks print host names (e.g. etcd:etcd)
+            - { name: etc-passwd, mountPath: /etc/passwd, readOnly: true }
+            - { name: etc-group, mountPath: /etc/group, readOnly: true }
+      volumes:
+        - { name: var-lib-cni, hostPath: { path: /var/lib/cni } }
+        - { name: var-lib-etcd, hostPath: { path: /var/lib/etcd } }
+        - { name: var-lib-kubelet, hostPath: { path: /var/lib/kubelet } }
+        - { name: var-lib-kube-scheduler, hostPath: { path: /var/lib/kube-scheduler } }
+        - { name: var-lib-kube-controller-manager, hostPath: { path: /var/lib/kube-controller-manager } }
+        - { name: etc-systemd, hostPath: { path: /etc/systemd } }
+        - { name: lib-systemd, hostPath: { path: /lib/systemd } }
+        - { name: srv-kubernetes, hostPath: { path: /srv/kubernetes } }
+        - { name: etc-kubernetes, hostPath: { path: /etc/kubernetes } }
+        - { name: usr-bin, hostPath: { path: /usr/bin } }
+        - { name: etc-cni-netd, hostPath: { path: /etc/cni/net.d/ } }
+        - { name: opt-cni-bin, hostPath: { path: /opt/cni/bin/ } }
+        - { name: etc-passwd, hostPath: { path: /etc/passwd } }
+        - { name: etc-group, hostPath: { path: /etc/group } }

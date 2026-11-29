@@ -1,0 +1,41 @@
+# Lab 3.12 - allow-list image registries with a built-in ValidatingAdmissionPolicy
+# (admissionregistration.k8s.io/v1, GA since Kubernetes v1.30). No extra software needed.
+# Every container, init container and ephemeral container image must start with one of
+# the allowed prefixes. The binding applies the policy only to namespaces labelled
+# registry-policy=enforced, so system namespaces are not affected.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: allowed-registries
+spec:
+  failurePolicy: Fail                       # if the CEL expression errors, reject (fail closed)
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["pods", "pods/ephemeralcontainers"]   # kubectl debug adds ephemeral containers via this subresource
+  variables:
+  - name: allowed                           # the allow-list, kept in one place
+    expression: "['localhost:5001/', 'registry.k8s.io/']"
+  - name: images                            # every image in the Pod, from all three container lists
+    expression: >-
+      object.spec.containers.map(c, c.image)
+      + (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+      + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers.map(c, c.image) : [])
+  validations:
+  - expression: "variables.images.all(img, variables.allowed.exists(p, img.startsWith(p)))"
+    messageExpression: "'image(s) from a registry that is not allowed: ' + variables.images.filter(img, !variables.allowed.exists(p, img.startsWith(p))).join(', ')"
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: allowed-registries-binding
+spec:
+  policyName: allowed-registries
+  validationActions: ["Deny"]               # Deny = reject; Warn / Audit are the dry-run options
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        registry-policy: enforced

@@ -1,0 +1,62 @@
+# smoke-test.yaml - proves a fresh kubeadm cluster works end to end (module 2.02, lab step 12).
+#
+# Runs on: controlplane:  kubectl apply -f smoke-test.yaml
+# What it proves:
+#   - both workers are schedulable: the required anti-affinity forces the 2 replicas onto 2 different nodes
+#     (the control-plane node is tainted NoSchedule, so it must be worker-1 and worker-2);
+#   - images pull through containerd on each worker;
+#   - Pod-to-Pod networking across nodes works (Calico);
+#   - Services and cluster DNS work (kube-proxy + CoreDNS): 'web.smoke' resolves and answers.
+# Clean up:  kubectl delete namespace smoke
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smoke
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: smoke
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      affinity:
+        podAntiAffinity:
+          # "required..." = hard rule: never place two app=web Pods on the same node (hostname).
+          # With only one schedulable worker, the second replica would stay Pending - a quick
+          # way to notice a worker that did not join correctly.
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: web
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: nginx
+          image: nginx:1.30            # pinned tag; Debian-based, includes curl
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: smoke
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80                         # Service port
+      targetPort: 80                   # container port

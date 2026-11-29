@@ -1,0 +1,39 @@
+# Module 3.14, Lab B: nginx with an immutable (read-only) root filesystem.
+# Apply after "k create ns immutable-lab".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: immutable-web
+  namespace: immutable-lab
+  labels:
+    app: immutable-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: immutable-web
+  template:
+    metadata:
+      labels:
+        app: immutable-web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+        securityContext:
+          readOnlyRootFilesystem: true      # the image's filesystem cannot be changed at runtime
+          allowPrivilegeEscalation: false   # no setuid tricks to gain more rights
+        volumeMounts:
+        - name: cache
+          mountPath: /var/cache/nginx       # nginx writes temp files here
+        - name: run
+          mountPath: /run                   # nginx writes its PID file here
+      volumes:
+      - name: cache
+        emptyDir: {}                        # node disk, deleted with the Pod
+      - name: run
+        emptyDir:
+          medium: Memory                    # tmpfs in RAM, counts toward the container's memory
+          sizeLimit: 16Mi

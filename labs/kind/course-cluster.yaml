@@ -1,0 +1,49 @@
+# course-cluster.yaml - the main kind cluster of this course.
+#
+# Shape: 1 control-plane node + 2 worker nodes, cluster name "course" (kubectl context "kind-course").
+# Every node is a Docker container that runs systemd, containerd and the kubelet, so you get a real
+# multi-node cluster on one computer. Two workers matter: scheduling labs (node affinity, anti-affinity,
+# drains, topology spread) need at least two schedulable nodes, because kind taints its control-plane
+# node with node-role.kubernetes.io/control-plane:NoSchedule when workers exist.
+#
+# Create it (on your computer, from the repository root):
+#   kind create cluster --config labs/kind/course-cluster.yaml
+# Re-create it from scratch at any time:
+#   bash labs/scripts/reset-kind.sh
+# Delete it:
+#   kind delete cluster --name course
+#
+# Versions: written for kind v0.33.0, whose default node image is Kubernetes v1.37.0.
+# The kind v0.33.0 release notes say you MUST pin the node image by its @sha256 digest, otherwise you
+# may pull an image that was not built for your kind release. The digest below is the one published in
+# those release notes (multi-arch: works on amd64 and arm64 hosts). If you use a newer kind, copy the
+# image line for your Kubernetes version from that kind release's notes.
+#
+# Networking: kind's default CNI (kindnetd) enforces NetworkPolicy since kind v0.24.0, so the
+# NetworkPolicy labs work on this cluster without installing Calico or Cilium.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+# Cluster name. kind prefixes the node containers with it (course-control-plane, course-worker,
+# course-worker2) and names the kubectl context "kind-course". A --name flag on the command line wins.
+name: course
+nodes:
+- role: control-plane
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  # Publishes NodePort 30080 of the cluster on your computer as http://127.0.0.1:30080.
+  # Needed on Docker Desktop (Windows/macOS) and WSL2, where you cannot reach the node container IPs
+  # directly. kube-proxy answers a NodePort on every node, so mapping it on one node is enough.
+  # listenAddress 127.0.0.1 keeps the port private to your computer (not exposed to your LAN).
+  extraPortMappings:
+  - containerPort: 30080
+    hostPort: 30080
+    listenAddress: "127.0.0.1"
+    protocol: TCP
+- role: worker
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+- role: worker
+  image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+# Optional settings you will meet later (left at their defaults here):
+# networking:
+#   podSubnet: "10.244.0.0/16"      # kind default pod CIDR
+#   kubeProxyMode: "iptables"       # default; "nftables" is GA since Kubernetes 1.33; "ipvs" is deprecated
+#   disableDefaultCNI: true         # only to practice installing Calico/Cilium yourself (module 2.10)

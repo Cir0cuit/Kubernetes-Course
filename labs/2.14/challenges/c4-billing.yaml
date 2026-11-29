@@ -1,0 +1,39 @@
+# Challenge 4 (module 2.14): a Service that has endpoints but still refuses connections.
+# Apply: k apply -f labs/2.14/challenges/c4-billing.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: billing
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+  namespace: billing
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: billing
+  template:
+    metadata:
+      labels:
+        app: billing
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-svc
+  namespace: billing
+spec:
+  selector:
+    app: billing
+  ports:
+  - port: 80
+    targetPort: 8080           # nginx listens on 80, not 8080

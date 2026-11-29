@@ -1,0 +1,35 @@
+# Task 1 solution (Capstone Scenario 2, part B + default deny). Module 3.16.
+#   k apply -f labs/3.16/solutions/t01-netpol.yaml
+# Part A (the Service selector) is a one-line patch, see the module.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: billing
+spec:
+  podSelector: {}            # every Pod in the namespace
+  policyTypes:
+    - Ingress                # Ingress listed, no ingress rules -> all ingress denied
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: billing-strict-ingress
+  namespace: billing
+spec:
+  podSelector:
+    matchLabels:
+      app: billing           # the Pods behind billing-svc
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector: # ONE peer with BOTH selectors = AND:
+            matchLabels:     #   namespace has env=edge
+              env: edge
+          podSelector:       #   AND the Pod has tier=gateway
+            matchLabels:     # (no "-" before podSelector! a dash would make it a second peer = OR)
+              tier: gateway
+      ports:
+        - protocol: TCP
+          port: 8080

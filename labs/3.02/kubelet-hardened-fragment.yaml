@@ -1,0 +1,25 @@
+# kubelet-hardened-fragment.yaml - REFERENCE ONLY (module 3.02, Lab 6 step 2).
+#
+# These are the security-relevant fields of /var/lib/kubelet/config.yaml (KubeletConfiguration,
+# kubelet.config.k8s.io/v1beta1) after hardening. Edit the existing keys in place on the node;
+# do not paste a second "authentication:" block, YAML keeps only the last duplicate key.
+#
+# Remember: command-line flags (systemd drop-ins, /var/lib/kubelet/kubeadm-flags.env,
+# /etc/default/kubelet) override this file. Check them too.
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+authentication:
+  anonymous:
+    enabled: false                          # 401 for requests without credentials (CIS 4.2.1)
+  webhook:
+    enabled: true                           # bearer tokens checked with the API server (TokenReview)
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt  # client certs signed by the cluster CA are accepted (CIS 4.2.3)
+authorization:
+  mode: Webhook                             # every request checked with SubjectAccessReview (CIS 4.2.2)
+readOnlyPort: 0                             # no plain-HTTP unauthenticated port 10255 (CIS 4.2.4)
+rotateCertificates: true                    # kubeadm forces this; keeps the client cert fresh (CIS 4.2.10)
+# Optional extras discussed in the module:
+# serverTLSBootstrap: true                  # CA-signed serving cert; CSRs must be approved by hand
+# protectKernelDefaults: true               # fail instead of silently changing kernel sysctls
+# seccompDefault: true                      # RuntimeDefault seccomp for every Pod (module 3.06)

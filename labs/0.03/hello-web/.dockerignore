@@ -1,0 +1,6 @@
+# Files the build never needs. Keeping them out makes the build context small
+# and stops secrets or junk from ending up in an image by accident.
+.git
+*.md
+Dockerfile*
+.dockerignore

@@ -1,0 +1,70 @@
+# 01-shop-backends.yaml - module 2.11
+# Namespace "shop" with two versions of a "catalog" app.
+# agnhost serve-hostname answers EVERY path (/, /catalog, /anything) with the Pod's hostname
+# (= the Pod name, without a trailing newline). That makes it easy to see which version served a request.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-v1
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: catalog, version: v1}
+  template:
+    metadata:
+      labels: {app: catalog, version: v1}
+    spec:
+      containers:
+      - name: catalog
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["serve-hostname", "--port=8080"]   # HTTP on 8080, replies with the Pod name
+        ports:
+        - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-v1               # the source guide's HTTPRoute sends 80% of /catalog here
+  namespace: shop
+spec:
+  selector: {app: catalog, version: v1}
+  ports:
+  - port: 80                     # the port the HTTPRoute backendRef uses
+    targetPort: 8080             # the container port
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-v2
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: catalog, version: v2}
+  template:
+    metadata:
+      labels: {app: catalog, version: v2}
+    spec:
+      containers:
+      - name: catalog
+        image: registry.k8s.io/e2e-test-images/agnhost:2.67.0
+        args: ["serve-hostname", "--port=8080"]
+        ports:
+        - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-v2               # the canary: 20% of /catalog
+  namespace: shop
+spec:
+  selector: {app: catalog, version: v2}
+  ports:
+  - port: 80
+    targetPort: 8080

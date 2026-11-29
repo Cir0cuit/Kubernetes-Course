@@ -1,0 +1,24 @@
+# Module 1.04 lab — a small Deployment, used to show how a selector "owns" Pods.
+# Deployments are covered in depth in module 1.05; here only the selector matters.
+# Apply with: kubectl apply -f labs/1.04/03-web-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop-dev
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:                  # which Pods this Deployment (through its ReplicaSet) owns
+    matchLabels:
+      app: web               # must match the template labels below, and cannot be changed later
+  template:
+    metadata:
+      labels:
+        app: web             # every Pod created from this template gets this label
+        tier: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30

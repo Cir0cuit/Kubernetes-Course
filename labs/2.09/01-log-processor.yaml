@@ -1,0 +1,62 @@
+# 01-log-processor.yaml - Solved Lab 2 (module 2.09): sidecar logging pattern + node affinity.
+#
+# Updated from the source guide: busybox:1.36 -> busybox:1.37 (1.36 is frozen and no longer in the
+# official library), and "tail -n+1" written as "tail -n +1" for readability. Everything else is the
+# guide's design.
+#
+# Prerequisite: one worker node labelled workload=logging
+#   kind:         k label node course-worker workload=logging
+#   kubeadm VMs:  k label node worker-1 workload=logging
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-processor
+  namespace: default
+spec:
+  # The task asks for 2 replicas. Once an HPA owns this Deployment, re-applying this file resets the
+  # replica count to 2 and the HPA then has to scale back up. In real projects, delete this line after
+  # the HPA exists (see "HPA and the rest of your workflow" in module 2.09).
+  replicas: 2
+  selector:
+    matchLabels:
+      app: log-processor          # must match the template labels below
+  template:
+    metadata:
+      labels:
+        app: log-processor
+    spec:
+      affinity:
+        nodeAffinity:
+          # Hard rule: the scheduler places the Pod ONLY on nodes that carry workload=logging.
+          # "IgnoredDuringExecution": removing the label later does not evict running Pods.
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: workload
+                operator: In
+                values:
+                - logging
+      volumes:
+      - name: log-vol
+        emptyDir: {}              # scratch volume shared by both containers; deleted with the Pod
+      containers:
+      - name: app                 # main container: appends a timestamp every 5 seconds
+        image: busybox:1.37
+        command: ["/bin/sh", "-c", "while true; do date >> /var/log/app.log; sleep 5; done"]
+        resources:
+          requests: { cpu: "100m", memory: "64Mi" }   # the HPA computes utilization against requests
+          limits:   { cpu: "200m", memory: "128Mi" }
+        volumeMounts:
+        - name: log-vol
+          mountPath: /var/log
+      - name: sidecar             # streams the shared file to its own stdout -> kubectl logs -c sidecar
+        image: busybox:1.37
+        # -n +1: start at line 1 (print the whole file, not only the last 10 lines)
+        # -F:    follow by name and keep retrying if the file does not exist yet or is rotated
+        command: ["/bin/sh", "-c", "tail -n +1 -F /var/log/app.log"]
+        resources:
+          requests: { cpu: "100m", memory: "64Mi" }   # EVERY container needs a CPU request for a CPU-utilization HPA
+          limits:   { cpu: "200m", memory: "128Mi" }
+        volumeMounts:
+        - name: log-vol
+          mountPath: /var/log

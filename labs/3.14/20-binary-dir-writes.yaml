@@ -1,0 +1,13 @@
+# /etc/falco/rules.d/20-binary-dir-writes.yaml - module 3.14, Lab B step 6
+# Alerts when a process inside a container successfully opens a file for writing in a binary directory.
+- list: course_bin_dirs
+  items: [/bin, /sbin, /usr/bin, /usr/sbin, /usr/local/bin, /usr/local/sbin]
+
+- rule: Write below binary dir in container
+  desc: A process inside a container opened a file for writing in a binary directory (possible backdoor or binary patching)
+  condition: >
+    open_write and container and fd.directory in (course_bin_dirs)
+  output: >
+    BINWRITE file=%fd.name proc=%proc.cmdline user=%user.name ns=%k8s.ns.name pod=%k8s.pod.name container=%container.name image=%container.image.repository
+  priority: ERROR
+  tags: [container, mitre_persistence]

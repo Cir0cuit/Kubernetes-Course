@@ -1,0 +1,18 @@
+# falco_rules.local.yaml - practice challenge 3 (PDF Solved Lab 10 Part B), corrected. Module 4.01.
+#
+# Install on EVERY worker node where Falco runs (back up the existing file first!):
+#   sudo cp /etc/falco/falco_rules.local.yaml /etc/falco/falco_rules.local.yaml.bak
+#   sudo cp falco_rules.local.yaml /etc/falco/falco_rules.local.yaml
+# Validate together with the default rules (open_read and container are macros defined there):
+#   sudo falco -V /etc/falco/falco_rules.yaml -V /etc/falco/falco_rules.local.yaml
+#   sudo systemctl restart falco-modern-bpf
+#
+# Updated from the source guide: the printed rule has the output string at column 0 under "output: >",
+# which leaves the folded scalar empty and makes the file invalid YAML. Here it is indented.
+- rule: Container Read Shadow File
+  desc: Detect any container process attempting to read /etc/shadow
+  condition: >
+    open_read and container and fd.name = /etc/shadow
+  output: >
+    ALERT_SHADOW,%evt.time,%user.uid,%container.id,%container.name,%proc.name,%fd.name
+  priority: CRITICAL

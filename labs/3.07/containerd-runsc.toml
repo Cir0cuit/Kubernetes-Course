@@ -1,0 +1,16 @@
+# Module 3.07 - append this block to /etc/containerd/config.toml on every node that should run gVisor.
+# Requires containerd 2.x with a "version = 3" or "version = 4" (containerd 2.3+) config file
+# (check the first line). In a "version = 2" file (for example on kind nodes) use
+# [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc] instead.
+# The table name after "runtimes." (runsc) is the HANDLER name that a RuntimeClass refers to.
+
+[plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+  # containerd turns this into the shim binary name containerd-shim-runsc-v1,
+  # which the runsc apt package installs in /usr/bin.
+  runtime_type = "io.containerd.runsc.v1"
+
+# Optional: pass settings to runsc through a separate file (debug logs, flags).
+# Uncomment these four lines only if you also create /etc/containerd/runsc.toml.
+# [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
+#   TypeUrl = "io.containerd.runsc.v1.options"
+#   ConfigPath = "/etc/containerd/runsc.toml"

@@ -1,0 +1,15 @@
+# Task 16 solution, part A: anonymous access only on the health endpoints. Module 3.16.
+#   sudo mkdir -p /etc/kubernetes/auth
+#   sudo cp t16-auth-config.yaml /etc/kubernetes/auth/auth-config.yaml
+# kube-apiserver.yaml:  - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
+#                       (remove any --anonymous-auth flag: the two cannot be combined)
+#                       + hostPath volume and volumeMount for /etc/kubernetes/auth
+# apiserver.config.k8s.io/v1 needs Kubernetes v1.34+ (v1.32-v1.33: v1beta1).
+apiVersion: apiserver.config.k8s.io/v1
+kind: AuthenticationConfiguration
+anonymous:
+  enabled: true
+  conditions:
+  - path: /livez
+  - path: /readyz
+  - path: /healthz

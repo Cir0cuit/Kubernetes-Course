@@ -1,0 +1,12 @@
+# Module 3.07 - Pod sandboxed by gVisor. No nodeSelector here: the RuntimeClass adds it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sandboxed
+  namespace: sandbox-lab
+spec:
+  runtimeClassName: gvisor         # -> RuntimeClass "gvisor" -> handler "runsc" -> containerd-shim-runsc-v1
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3602"]   # 3602 so you can look for it on the host (you will not find it)

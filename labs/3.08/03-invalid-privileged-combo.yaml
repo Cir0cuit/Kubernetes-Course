@@ -1,0 +1,18 @@
+# 03-invalid-privileged-combo.yaml - rejected by API validation (before admission even runs).
+#
+#   k apply -f labs/3.08/03-invalid-privileged-combo.yaml
+#     The Pod "bad-combo" is invalid: ... cannot set `allowPrivilegeEscalation` to false and `privileged` to true
+#
+# A privileged container can always gain privileges, so "privileged + no escalation" is a contradiction.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-combo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      securityContext:
+        privileged: true
+        allowPrivilegeEscalation: false

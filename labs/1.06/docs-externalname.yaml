@@ -1,0 +1,9 @@
+# ExternalName Service: a DNS alias (CNAME). No selector, no endpoints, no proxying.
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-docs
+  namespace: svc-lab
+spec:
+  type: ExternalName
+  externalName: kubernetes.io # must be a DNS name, never an IP address

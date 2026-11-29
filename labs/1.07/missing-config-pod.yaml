@@ -1,0 +1,17 @@
+# Module 1.07 lab: what happens when a referenced ConfigMap does not exist yet.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: needs-flags
+spec:
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo DARK_MODE=$DARK_MODE; sleep 3600"]
+    env:
+    - name: DARK_MODE
+      valueFrom:
+        configMapKeyRef:
+          name: feature-flags    # does not exist when you first apply this
+          key: dark-mode
+          # optional: true       # uncomment to let the Pod start without it (variable stays unset)

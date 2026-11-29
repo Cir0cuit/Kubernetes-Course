@@ -1,0 +1,15 @@
+# Module 2.13, lab part B: hand the data of a Released (Retain) PV to a new claim.
+# volumeName pre-binds the claim to one specific PV. The class must still match the PV's class.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-archive-v2
+  namespace: default
+spec:
+  storageClassName: local-static        # same class as pv-archive (otherwise: "storageClassName does not match")
+  volumeName: pv-archive                # bind to exactly this PV
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

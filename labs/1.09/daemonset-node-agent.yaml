@@ -1,0 +1,53 @@
+# Module 1.09 - a DaemonSet: one "log agent" Pod on every (eligible) node.
+# It only counts the Pod log directories on its node; a real agent (Fluent Bit,
+# Vector, the OpenTelemetry Collector) would ship those logs somewhere.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+  labels:
+    app: node-agent
+spec:
+  selector:
+    matchLabels:
+      app: node-agent            # must match the template labels; immutable after creation
+  updateStrategy:
+    type: RollingUpdate          # default; the alternative is OnDelete
+    rollingUpdate:
+      maxUnavailable: 1          # replace the Pod on one node at a time
+  template:
+    metadata:
+      labels:
+        app: node-agent
+    spec:
+      containers:
+      - name: agent
+        image: busybox:1.37
+        command: ["sh", "-c"]
+        args:
+        - |
+          trap 'echo "agent on $NODE_NAME stopping"; exit 0' TERM   # stop fast on SIGTERM
+          while true; do
+            echo "$(date -u '+%H:%M:%S') agent on $NODE_NAME sees $(ls /host/var/log/pods | wc -l) pod log directories"
+            sleep 30 & wait $!   # sleep in the background so the trap can fire at once
+          done
+        env:
+        - name: NODE_NAME        # downward API: tell the container which node it runs on
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 32Mi
+        volumeMounts:
+        - name: pod-logs
+          mountPath: /host/var/log/pods
+          readOnly: true         # an agent only needs to READ the node's logs
+      volumes:
+      - name: pod-logs
+        hostPath:                # a directory on the node itself (see module 1.08 for the risks)
+          path: /var/log/pods
+          type: Directory

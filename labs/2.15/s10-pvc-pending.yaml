@@ -1,0 +1,74 @@
+# s10-pvc-pending.yaml - module 2.15, scenario 10 ("PVC stuck in Pending").
+#
+# Two claims, two different reasons they never bind, and a Pod that waits for one of them.
+# Works on kind and on the kubeadm VMs (the static PV uses hostPath, pinned to no node - fine for a
+# binding exercise; see module 2.13 for node pinning when you actually write data).
+#
+#   k apply -f labs/2.15/s10-pvc-pending.yaml
+#   k delete namespace reports ; k delete pv reports-pv      # cleanup (PVs are cluster-scoped)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: reports
+---
+# A pre-provisioned ("static") volume an admin created by hand.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: reports-pv
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: ""                 # "" = no class: only claims that also ask for "" can bind it
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /tmp/reports-pv
+    type: DirectoryOrCreate
+---
+# Claim 1 is meant to bind to reports-pv above.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reports-data
+  namespace: reports
+spec:
+  storageClassName: ""                 # static binding, no dynamic provisioning
+  accessModes:
+  - ReadWriteMany                      # SPOILER: the PV only offers ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi                     # SPOILER: and it only has 1Gi
+---
+# Claim 2 is meant to be provisioned dynamically.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reports-cache
+  namespace: reports
+spec:
+  storageClassName: fast-ssd           # SPOILER: no StorageClass with this name exists
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 500Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-writer
+  namespace: reports
+spec:
+  containers:
+  - name: writer
+    image: busybox:1.37
+    command: ["sh", "-c", "date >> /data/runs.log && sleep 3600"]
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: reports-data

@@ -1,0 +1,18 @@
+# Module 1.10 lab, part E: a container that allocates 200 MiB with a 100 MiB memory limit.
+# `dd ... bs=200M` allocates one 200 MiB buffer and fills it, which is enough to hit the limit.
+# Apply with: kubectl apply -f labs/1.10/06-memory-hog.yaml -n health
+apiVersion: v1
+kind: Pod
+metadata:
+  name: memory-hog
+spec:
+  containers:
+    - name: hog
+      image: busybox:1.37
+      command: ["sh", "-c", "echo allocating 200 MiB; dd if=/dev/zero of=/dev/null bs=200M count=1; echo survived; sleep 3600"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 100Mi                      # the hard ceiling: going over it triggers the OOM killer

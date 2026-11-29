@@ -1,0 +1,23 @@
+# Module 3.00 lab: the "victim" application for the RCE -> ServiceAccount token -> API attack path.
+# Apply with:   k apply -f labs/3.00/recon-app.yaml
+# Then create the Pod with:   k apply -f labs/3.00/webapp-pod.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cks-recon
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: webapp-sa            # a dedicated identity for the app (better than "default", still not enough on its own)
+  namespace: cks-recon
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-credentials       # the "crown jewels" the attacker is after
+  namespace: cks-recon
+type: Opaque
+stringData:                  # stringData lets you write plain text; the API server stores it base64-encoded in .data
+  username: app
+  password: S3cr3t-Lab-Only  # lab value only, never put real credentials in a Git repository

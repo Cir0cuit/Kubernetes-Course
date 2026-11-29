@@ -1,0 +1,43 @@
+# Module 3.10 - test workload for the Cilium WireGuard lab.
+# The server runs on cilium-lab-worker and the client on cilium-lab-worker2, so every request
+# crosses the node-to-node network. Same-node traffic is NOT encrypted by Cilium (by design),
+# so putting both Pods on one node would prove nothing.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: cilium-lab-worker
+  containers:
+  - name: nginx
+    image: nginx:1.30
+    ports:
+    - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+  - port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  labels:
+    app: client
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: cilium-lab-worker2
+  containers:
+  - name: client
+    image: nginx:1.30              # Debian-based nginx image ships curl; we only use it as a client
+    command: ["sleep", "infinity"]

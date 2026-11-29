@@ -1,0 +1,39 @@
+# hardened-pod-template.yaml - the "golden" restricted-compliant Pod skeleton (module 3.08).
+# Memorise the shape; in the exam, start from `k run <name> --image=<img> $do > pod.yaml`
+# and paste in the securityContext blocks.
+#
+#   k apply -n psa-restricted -f labs/3.08/hardened-pod-template.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hardened
+spec:
+  automountServiceAccountToken: false   # no API token unless the app calls the API (not a PSS rule)
+  securityContext:                      # ---- Pod level ----
+    runAsNonRoot: true                  # restricted: required (Pod level or every container)
+    runAsUser: 10001                    # restricted: must not be 0
+    runAsGroup: 10001                   # optional: primary GID (default would be 0)
+    fsGroup: 10001                      # optional: group owner of writable volumes
+    seccompProfile:
+      type: RuntimeDefault              # restricted: RuntimeDefault or Localhost
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "echo started; sleep 3600"]
+      securityContext:                  # ---- container level (no Pod-level equivalent) ----
+        allowPrivilegeEscalation: false # restricted: required
+        capabilities:
+          drop: ["ALL"]                 # restricted: required; add only NET_BIND_SERVICE if needed
+        readOnlyRootFilesystem: true    # NOT required by restricted - add it anyway (immutability)
+        privileged: false               # the default; written out for reviewers
+      resources:
+        limits:
+          memory: "64Mi"
+          cpu: "250m"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp               # give the app the writable scratch space it needs
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 64Mi                 # cap scratch space so it cannot fill the node disk

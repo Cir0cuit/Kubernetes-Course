@@ -1,0 +1,34 @@
+# projected-token-pod.yaml - ServiceAccount token projection with a custom audience and lifetime
+# (module 2.03). Based on the official example "Launch a Pod using service account token projection".
+#
+#   k apply -f labs/2.03/projected-token-pod.yaml
+#   k -n ops exec token-demo -- ls /var/run/secrets/tokens /var/run/secrets/kubernetes.io/serviceaccount
+#
+# The default API token is switched OFF (automountServiceAccountToken: false). The only token in
+# the Pod is the one we project ourselves: audience "vault", valid for 2 hours, refreshed by the
+# kubelet when it is older than 80% of its lifetime. The API server rejects it (wrong audience),
+# so even if an attacker steals it, it is useless against the Kubernetes API.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-demo
+  namespace: ops
+spec:
+  serviceAccountName: deployer
+  automountServiceAccountToken: false   # no kube-api-access-* volume; the Pod field wins over the SA field
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "sleep 3600"]
+    volumeMounts:
+    - name: vault-token
+      mountPath: /var/run/secrets/tokens
+      readOnly: true
+  volumes:
+  - name: vault-token
+    projected:
+      sources:
+      - serviceAccountToken:
+          path: vault-token           # file name inside the mount
+          audience: vault             # "aud" claim; the receiver (here: a Vault server) checks it
+          expirationSeconds: 7200     # requested lifetime; minimum 600

@@ -1,0 +1,23 @@
+#cloud-config
+# cloud-init user-data for the three Ubuntu 24.04 lab VMs (controlplane, worker-1, worker-2).
+# Used by:  multipass launch 24.04 --name <vm> --cpus 2 --memory 4G --disk 20G --cloud-init cloud-init-k8s-node.yaml
+# It only prepares a comfortable shell. Kubernetes itself (containerd, kubeadm, kubelet)
+# is installed in module 2.02, so you practise every step yourself.
+package_update: true
+package_upgrade: true
+packages:
+  - bash-completion       # tab completion for kubectl later
+  - vim
+  - curl
+  - jq
+  - net-tools
+timezone: Etc/UTC
+write_files:
+  - path: /etc/vim/vimrc.local      # two-space YAML editing for every user on the VM
+    permissions: "0644"
+    content: |
+      set tabstop=2
+      set shiftwidth=2
+      set expandtab
+      set autoindent
+      set number

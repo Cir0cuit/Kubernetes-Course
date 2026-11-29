@@ -1,0 +1,91 @@
+# Module 1.11 - the frontend tier: nginx serving the page and proxying /api/ to the API.
+# Reach it from your computer at http://127.0.0.1:30080 (NodePort 30080 is published by the
+# course kind config, labs/kind/course-cluster.yaml) or with:
+#   kubectl -n todo port-forward service/frontend 8080:80
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: todo
+  labels:
+    app: todo
+    tier: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: todo
+      tier: frontend
+  template:
+    metadata:
+      labels:
+        app: todo
+        tier: frontend
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.30
+        ports:
+        - name: http
+          containerPort: 80
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        lifecycle:
+          preStop:                      # runs before SIGTERM; done by the kubelet
+            sleep:
+              seconds: 5                # keep serving while the Pod is removed from the Service
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+          failureThreshold: 3
+        volumeMounts:
+        - name: nginx-conf              # replaces the image's /etc/nginx/conf.d/ (only default.conf)
+          mountPath: /etc/nginx/conf.d
+          readOnly: true
+        - name: site                    # replaces the image's welcome page
+          mountPath: /usr/share/nginx/html
+          readOnly: true
+      volumes:
+      - name: nginx-conf
+        configMap:
+          name: frontend
+          items:                        # take only this key from the ConfigMap ...
+          - key: default.conf
+            path: default.conf          # ... and name the file like this
+      - name: site
+        configMap:
+          name: frontend
+          items:
+          - key: index.html
+            path: index.html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: todo
+  labels:
+    app: todo
+    tier: frontend
+spec:
+  type: NodePort                  # reachable on port 30080 of every node
+  selector:
+    app: todo
+    tier: frontend
+  ports:
+  - name: http
+    port: 80                      # the Service's own port (ClusterIP:80)
+    targetPort: http              # the container port named "http" (80)
+    nodePort: 30080               # must be in 30000-32767; 30080 is mapped to your computer by kind

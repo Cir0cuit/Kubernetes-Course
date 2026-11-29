@@ -1,0 +1,45 @@
+# Module 1.03 - four short-lived Pods that show how restartPolicy reacts to exit codes.
+# Each container prints a line, sleeps 3 seconds and exits with 0 (success) or 1 (failure).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ok-always
+spec:
+  restartPolicy: Always        # restarts even after a successful exit
+  containers:
+  - name: task
+    image: busybox:1.37
+    command: ["sh", "-c", "echo working; sleep 3; exit 0"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ok-onfailure
+spec:
+  restartPolicy: OnFailure     # success -> done, no restart
+  containers:
+  - name: task
+    image: busybox:1.37
+    command: ["sh", "-c", "echo working; sleep 3; exit 0"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fail-onfailure
+spec:
+  restartPolicy: OnFailure     # failure -> restart, with back-off
+  containers:
+  - name: task
+    image: busybox:1.37
+    command: ["sh", "-c", "echo working; sleep 3; exit 1"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fail-never
+spec:
+  restartPolicy: Never         # failure -> Pod phase Failed, no restart
+  containers:
+  - name: task
+    image: busybox:1.37
+    command: ["sh", "-c", "echo working; sleep 3; exit 1"]

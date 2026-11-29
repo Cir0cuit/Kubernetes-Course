@@ -1,0 +1,42 @@
+# Module 2.13, Solved Lab 4 (corrected), step 1: a static hostPath PV and a claim that binds to it.
+# Correction to the source guide: hostPath data lives on ONE node. Without nodeAffinity the writer and the
+# reader Pod can land on different nodes and the reader finds an empty directory. nodeAffinity makes the
+# scheduler put every Pod that uses this PV on the same node.
+# The node name below is the first kind worker (cluster "course"). On kubeadm VMs replace it with the real
+# name of a schedulable worker from `kubectl get nodes` (for example worker-1), e.g.:
+#   sed 's/course-worker$/worker-1/' labs/2.13/01-storage-lab.yaml | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-archive                      # cluster-scoped: no namespace
+spec:
+  capacity:
+    storage: 2Gi                        # offered size (not enforced for hostPath)
+  accessModes:
+  - ReadWriteOnce                       # one node at a time
+  persistentVolumeReclaimPolicy: Retain # keep PV and data when the claim is deleted
+  storageClassName: local-static        # just a matching key; no StorageClass object exists
+  hostPath:
+    path: /mnt/archive                  # directory on the node
+    type: DirectoryOrCreate             # kubelet creates it if it is missing
+  nodeAffinity:                         # pins the data (and every Pod using it) to one node
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.io/hostname
+          operator: In
+          values:
+          - course-worker
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-archive
+  namespace: default
+spec:
+  storageClassName: local-static        # must equal the PV's class
+  accessModes:
+  - ReadWriteOnce                       # the PV must offer at least this mode
+  resources:
+    requests:
+      storage: 1Gi                      # PV capacity (2Gi) >= 1Gi, so it binds and gets all 2Gi

@@ -1,0 +1,21 @@
+# auth-config.yaml - AuthenticationConfiguration for kube-apiserver (module 3.02, Lab 6 step 1).
+#
+# Copy to the control plane node:   sudo mkdir -p /etc/kubernetes/auth
+#                                   sudo cp auth-config.yaml /etc/kubernetes/auth/auth-config.yaml
+# Wire it in kube-apiserver.yaml:   - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
+#                                   + a hostPath volume and volumeMount for /etc/kubernetes/auth
+# Do NOT also set --anonymous-auth: the API server refuses to start when both are present.
+#
+# apiVersion apiserver.config.k8s.io/v1 needs Kubernetes v1.34 or newer
+# (v1.32-v1.33: apiserver.config.k8s.io/v1beta1).
+apiVersion: apiserver.config.k8s.io/v1
+kind: AuthenticationConfiguration
+anonymous:
+  enabled: true            # anonymous is allowed ONLY for the exact paths below
+  conditions:
+  - path: /livez           # kubeadm's liveness + startup probes
+  - path: /readyz          # kubeadm's readiness probe
+  - path: /healthz         # legacy health endpoint some tools still call
+  # Optional: keep 'kubeadm join' token discovery working. kubeadm reads this
+  # ConfigMap anonymously when a new node joins. Paths must match exactly.
+  # - path: /api/v1/namespaces/kube-public/configmaps/cluster-info

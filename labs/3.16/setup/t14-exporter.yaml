@@ -1,0 +1,50 @@
+# Task 14 (Falco) - starting state. Module 3.16. Do not read before the exam.
+# One of these Deployments reads /etc/shadow every 15 seconds. Both run on worker-1.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t14
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-builder
+  namespace: t14
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report-builder
+  template:
+    metadata:
+      labels:
+        app: report-builder
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: worker-1
+      containers:
+        - name: builder
+          image: nginx:1.30
+          command: ["sh", "-c", "while true; do cat /etc/passwd > /dev/null; sleep 15; done"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metrics-agent
+  namespace: t14
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: metrics-agent
+  template:
+    metadata:
+      labels:
+        app: metrics-agent
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: worker-1
+      containers:
+        - name: agent
+          image: nginx:1.30
+          command: ["sh", "-c", "while true; do cat /etc/shadow > /dev/null; sleep 15; done"]

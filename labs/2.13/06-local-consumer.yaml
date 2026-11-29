@@ -1,0 +1,20 @@
+# Module 2.13, lab part C: the first consumer of claim fast-data.
+# No nodeName and no nodeSelector: the scheduler finds the only node where a matching local PV exists.
+# (With WaitForFirstConsumer never use nodeName: it bypasses the scheduler and the claim stays Pending.)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fast-app
+spec:
+  terminationGracePeriodSeconds: 5
+  containers:
+  - name: app
+    image: busybox:1.37
+    command: ["sh", "-c", "echo \"written on $(date +%T) by $(hostname)\" >> /data/log.txt; trap 'exit 0' TERM; while true; do sleep 1; done"]
+    volumeMounts:
+    - name: fast
+      mountPath: /data
+  volumes:
+  - name: fast
+    persistentVolumeClaim:
+      claimName: fast-data

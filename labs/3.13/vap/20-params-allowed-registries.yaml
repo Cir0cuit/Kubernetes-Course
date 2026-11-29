@@ -1,0 +1,10 @@
+# Parameter resource: the list of registry prefixes that are allowed.
+# Change the list without touching the policy itself.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: allowed-registries
+  namespace: policy-config
+data:
+  # comma-separated prefixes; keep the trailing slash so "docker.io/library-evil/..." cannot sneak in
+  registries: "docker.io/library/,registry.k8s.io/"
